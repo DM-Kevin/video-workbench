@@ -1,0 +1,43 @@
+{
+  "accentColor": "#F59E0B",
+  "beats": [
+    {
+      "from": "c0",
+      "through": "c1",
+      "intent": "让观众看懂剪掉口播开头两秒后，原字幕时间点未同步前移，导致字幕比人声晚出现",
+      "templateId": "hook_title",
+      "props": {
+        "badge": "口播排错",
+        "title": "删片段后音字对不上",
+        "highlight": "时间起点已经前移"
+      }
+    },
+    {
+      "from": "c2",
+      "through": "c3",
+      "intent": "让观众看懂时间轴剪去开头2秒后，原第5秒的发声点左移到第3秒，留在原位的字幕因此滞后2秒",
+      "templateId": "video_broll",
+      "asset": "assets/shift.mp4",
+      "claims": [
+        "5秒 - 2秒 = 3秒（剪掉开头2秒后，原第5秒发声点前移至第3秒）",
+        "2秒 × 30fps = 60帧（时间轴发声位置整体左移60帧）",
+        "5秒 - 3秒 = 2秒（未前移的字幕相对新发声点滞后2秒）"
+      ]
+    },
+    {
+      "from": "c4",
+      "through": "c6",
+      "intent": "让观众看懂防错位的操作顺序：先定稿口播音频锁定发声点，再对齐字幕时间码，最后按字幕节点加动效",
+      "templateId": "step_flow",
+      "props": {
+        "direction": "column",
+        "activeIndex": 2,
+        "steps": [
+          { "title": "锁定口播轨", "description": "先删口误锁定发声点" },
+          { "title": "对齐字幕轨", "description": "对齐最终发声时间点" },
+          { "title": "收尾配动效", "description": "照着字幕节点加动画" }
+        ]
+      }
+    }
+  ]
+}

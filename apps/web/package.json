@@ -1,0 +1,30 @@
+{
+  "name": "@workbench/web",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --testTimeout=300000",
+    "typecheck": "tsc",
+    "build": "tsc && vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@workbench/schema": "workspace:*",
+    "@workbench/remotion": "workspace:*",
+    "vite": "6",
+    "@vitejs/plugin-react": "4",
+    "tailwindcss": "4",
+    "@tailwindcss/vite": "4",
+    "@testing-library/react": "16",
+    "@testing-library/dom": "10",
+    "jsdom": "26",
+    "react": "19",
+    "react-dom": "19",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@remotion/player": "4",
+    "remotion": "4",
+    "zod": "3"
+  }
+}

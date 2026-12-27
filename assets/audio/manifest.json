@@ -1,0 +1,55 @@
+{
+  "license": "CC0-1.0",
+  "bgm": [
+    {
+      "id": "orbit",
+      "assetPath": "bgm/orbit.wav",
+      "bpm": 96,
+      "firstBeatOffsetSec": 0
+    },
+    {
+      "id": "pulse",
+      "assetPath": "bgm/pulse.wav",
+      "bpm": 120,
+      "firstBeatOffsetSec": 0
+    },
+    {
+      "id": "mist",
+      "assetPath": "bgm/mist.wav",
+      "bpm": 80,
+      "firstBeatOffsetSec": 0
+    }
+  ],
+  "sfx": [
+    {
+      "id": "whoosh",
+      "assetPath": "sfx/whoosh.wav",
+      "hitOffsetMs": 65
+    },
+    {
+      "id": "pop",
+      "assetPath": "sfx/pop.wav",
+      "hitOffsetMs": 18
+    },
+    {
+      "id": "click",
+      "assetPath": "sfx/click.wav",
+      "hitOffsetMs": 12
+    },
+    {
+      "id": "chime",
+      "assetPath": "sfx/chime.wav",
+      "hitOffsetMs": 25
+    },
+    {
+      "id": "swoosh",
+      "assetPath": "sfx/swoosh.wav",
+      "hitOffsetMs": 55
+    },
+    {
+      "id": "tick",
+      "assetPath": "sfx/tick.wav",
+      "hitOffsetMs": 10
+    }
+  ]
+}

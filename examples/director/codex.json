@@ -1,0 +1,51 @@
+{
+  "accentColor": "#36E3C3",
+  "beats": [
+    {
+      "from": "c0",
+      "through": "c1",
+      "intent": "让观众发现，剪掉片头后，人声提前了，字幕却还在原来的时间出现。",
+      "templateId": "hook_title",
+      "props": {
+        "badge": "口播剪辑",
+        "title": "人声往前移了",
+        "highlight": "字幕还在原位？"
+      }
+    },
+    {
+      "from": "c2",
+      "through": "c3",
+      "intent": "让观众跟着时间轴看清，同一句话的发声点从第5秒移到第3秒，字幕留在第5秒就会晚两秒。",
+      "templateId": "video_broll",
+      "asset": "assets/shift.mp4",
+      "claims": [
+        "剪后发声时间：5秒 - 2秒 = 3秒",
+        "字幕起点不变时的延迟：5秒 - 3秒 = 2秒"
+      ]
+    },
+    {
+      "from": "c4",
+      "through": "c6",
+      "intent": "让观众学会先确定剪完后的发声时间，再把字幕起点移过去，最后让动效跟着关键词出现。",
+      "templateId": "step_flow",
+      "props": {
+        "direction": "column",
+        "activeIndex": 2,
+        "steps": [
+          {
+            "title": "剪口播",
+            "description": "剪完听这句何时响起"
+          },
+          {
+            "title": "移字幕",
+            "description": "起点从5秒移到3秒"
+          },
+          {
+            "title": "设动效",
+            "description": "说到关键词时触发"
+          }
+        ]
+      }
+    }
+  ]
+}

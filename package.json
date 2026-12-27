@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "mkdir -p projects && pnpm -r test",
+    "build": "pnpm -r build",
+    "workbench": "node --import tsx packages/cli/src/index.ts",
+    "dev": "pnpm --parallel --filter @workbench/server --filter @workbench/web dev",
+    "test:e2e": "mkdir -p projects && vitest run --config vitest.e2e.ts"
+  },
+  "devDependencies": {
+    "typescript": "5",
+    "vitest": "3",
+    "tsx": "4",
+    "@types/node": "22",
+    "prettier": "3"
+  }
+}

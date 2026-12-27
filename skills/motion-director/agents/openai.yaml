@@ -1,0 +1,4 @@
+interface:
+  display_name: "口播与动效导演"
+  short_description: "把口播、录屏和素材剪成讲得明白的原创视频，支持声画设计和局部修改"
+  default_prompt: "用 $motion-director 根据这段口播设计并制作一版原创视频，保留可编辑工程。"

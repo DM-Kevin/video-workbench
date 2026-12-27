@@ -1,0 +1,19 @@
+{
+  "name": "@workbench/remotion",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --testTimeout=300000",
+    "typecheck": "tsc",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@workbench/schema": "workspace:*",
+    "react": "19",
+    "react-dom": "19",
+    "remotion": "4",
+    "@types/react": "19",
+    "@types/react-dom": "19"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@workbench/server",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --no-file-parallelism --testTimeout=300000",
+    "typecheck": "tsc",
+    "build": "tsc",
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "8",
+    "@remotion/bundler": "4",
+    "@remotion/renderer": "4",
+    "@workbench/remotion": "workspace:^",
+    "@workbench/schema": "workspace:*",
+    "chokidar": "4",
+    "fastify": "5"
+  }
+}

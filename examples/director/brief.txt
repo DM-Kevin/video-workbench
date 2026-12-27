@@ -1,0 +1,13 @@
+请作为 Remotion 科普短片导演，独立给出一份分镜 JSON。仅用下列虚构教学素材，不使用工具，不访问文件，不生成媒体，不附说明或 Markdown。你的 JSON 将直接交给共享编排器和渲染器。
+9:16，1080×1920，30fps，13 秒。科普对象是刚开始剪口播的人。每一镜说明观众应该看懂什么。避免罗列空泛结论、堆形容词、花哨符号，突出可观察的变化。使用一个有辨识度的强调色，配深蓝黑底。演示没有真人，三镜都为全屏。
+原声字幕及半开帧区间：
+c0 [0,53) 剪掉开头两秒
+c1 [53,105) 字幕怎么就慢了
+c2 [105,185) 原来第五秒说的这句话
+c3 [185,255) 现在第三秒就说了
+c4 [255,300) 先剪口播
+c5 [300,345) 再对字幕
+c6 [345,390) 最后卡动效
+必须依次给三镜，from/through 是首尾字幕 ID（包含尾字幕）。第 1 镜 c0 到 c1 用 hook_title 提出问题。第 2 镜 c2 到 c3 用 video_broll，asset 固定为 assets/shift.mp4，文件中已绘制剪掉开头 2 秒、发声点从 5 秒移动到 3 秒的时间轴；用 claims 列出算式供人工核验。第 3 镜 c4 到 c6 用 step_flow 展开可操作的解决步骤。字卡要补充解释，不逐字重抄字幕。禁止增加不存在的实测数据或节时承诺。
+仅返回如下形状：
+{"accentColor":"#六位十六进制","beats":[{"from":"c0","through":"c1","intent":"本镜要让人看懂什么","templateId":"hook_title","props":{"badge":"不超过5字","title":"不超过9字","highlight":"不超过9字"}},{"from":"c2","through":"c3","intent":"...","templateId":"video_broll","asset":"assets/shift.mp4","claims":["..."]},{"from":"c4","through":"c6","intent":"...","templateId":"step_flow","props":{"direction":"column","activeIndex":2,"steps":[{"title":"2到5字","description":"4到9字"},{"title":"...","description":"..."},{"title":"...","description":"..."}]}}]}

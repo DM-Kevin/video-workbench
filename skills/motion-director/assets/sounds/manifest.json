@@ -1,0 +1,35 @@
+{
+  "license": "CC0-1.0",
+  "sfx": [
+    {
+      "id": "whoosh",
+      "assetPath": "whoosh.wav",
+      "hitOffsetMs": 65
+    },
+    {
+      "id": "pop",
+      "assetPath": "pop.wav",
+      "hitOffsetMs": 18
+    },
+    {
+      "id": "click",
+      "assetPath": "click.wav",
+      "hitOffsetMs": 12
+    },
+    {
+      "id": "chime",
+      "assetPath": "chime.wav",
+      "hitOffsetMs": 25
+    },
+    {
+      "id": "swoosh",
+      "assetPath": "swoosh.wav",
+      "hitOffsetMs": 55
+    },
+    {
+      "id": "tick",
+      "assetPath": "tick.wav",
+      "hitOffsetMs": 10
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+# 依赖、构建和测试缓存
+node_modules/
+dist/
+coverage/
+*.log
+__pycache__/
+*.py[cod]
+.DS_Store
+.superpowers/
+
+# 本地凭据与开发配置。只跟踪无密钥的示例文件。
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 每期输入、转写、简报、交接包、可编辑工程和导出文件仅保留在本机。
+projects/
+exports/
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[mM][kK][vV]
+*.[mM]4[vV]
+*.[wW][eE][bB][mM]
+*.[mM]4[aA]
+*.[mM][pP]3
+*.[wW][aA][vV]
+!assets/audio/**/*.wav
+!skills/motion-director/assets/sounds/**/*.wav
+*.zip
+!downloads/motion-director.zip

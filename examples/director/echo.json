@@ -1,0 +1,29 @@
+{
+  "accentColor": "#54F2CE",
+  "direction": { "backdrop": "blueprint", "caption": "plain" },
+  "beats": [
+    {
+      "from": "c0",
+      "through": "c3",
+      "intent": "跟着同一声问候走一圈，定位对方的外放和麦克风之间多出来的一段声路。",
+      "templateId": "signal_path",
+      "layout": { "entranceSpeed": "smooth" },
+      "props": {
+        "title": "我的声音，怎么又回来了？",
+        "nodes": [
+          { "x": 0.5, "y": 0, "label": "我", "symbol": "我" },
+          { "x": 0.93, "y": 0.74, "label": "对方外放", "symbol": "放" },
+          { "x": 0.07, "y": 0.74, "label": "对方麦克风", "symbol": "收" }
+        ],
+        "events": [
+          { "from": 0, "to": 1, "at": 78, "label": "声音传给对方" },
+          { "from": 1, "to": 2, "at": 162, "label": "外放声被再次收音" },
+          { "from": 2, "to": 0, "at": 240, "label": "原声延迟返回" }
+        ]
+      },
+      "claims": [
+        "本片示意一种可能的回声路径，假设外放声被对端麦克风采集，且未被有效消除。"
+      ]
+    }
+  ]
+}
