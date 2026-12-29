@@ -1,0 +1,491 @@
+/* 原片预览、词表和待删清单各自占据一个区域。固定最底部的时间线，长稿只滚动词表。 */
+main.rough-layout:not([hidden]) {
+  --muted: #99aec6;
+  --cut-color: #ff988b;
+  display: grid;
+  grid-template-columns: clamp(350px, 34vw, 600px) minmax(0, 1fr) clamp(
+      282px,
+      22vw,
+      390px
+    );
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(100dvh - 81px);
+  min-height: 590px;
+  background: var(--line);
+}
+.rough-layout section {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  background: #101724;
+}
+.rough-layout center {
+  padding: 20px;
+  min-height: 0;
+  background: radial-gradient(ellipse at 50% 60%, #182435, #090e17);
+}
+.rough-view video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+.rough-layout h2 {
+  font-size: 17px;
+  line-height: 24px;
+  margin: 0;
+}
+.rough-title,
+.rough-bulk,
+.rough-source,
+.rough-submit > div,
+.rough-track-tools,
+.rough-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rough-layout small,
+.rough-layout p,
+.rough-layout label,
+.rough-layout button,
+.rough-layout select,
+.rough-layout textarea,
+.rough-layout aside {
+  margin: 0;
+}
+.rough-layout small,
+.rough-help,
+.rough-pending > p,
+.rough-bulk span,
+.rough-ruler,
+.rough-legend {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rough-layout button,
+.rough-layout select {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.rough-layout button:focus-visible,
+.rough-layout select:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 1px;
+}
+.rough-script textarea {
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.55;
+  min-height: 44px;
+  max-height: 22vh;
+  margin: 12px 0 9px;
+  padding: 8px 10px;
+}
+.rough-script > aside,
+.rough-script > p[role="alert"] {
+  margin-top: 10px;
+}
+.rough-source select {
+  padding-left: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.rough-source button {
+  color: var(--sky);
+  background: #123043;
+  border-color: #28556b;
+}
+.rough-layout .rough-confirm {
+  background: #142236;
+  border: 1px solid #2c4966;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.rough-confirm p {
+  color: #dbe5f4;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rough-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rough-bulk {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rough-bulk label {
+  color: #ffc28a;
+  font-weight: 550;
+  line-height: 22px;
+}
+.rough-layout label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rough-layout input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.rough-layout .rough-help {
+  margin: 6px 0 13px;
+  line-height: 1.5;
+}
+.rough-words,
+.rough-pending {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3c526c transparent;
+  flex: 1;
+}
+.rough-row {
+  display: grid;
+  grid-template-columns: 43px 1fr;
+  align-items: start;
+  gap: 6px;
+  padding: 7px 0 8px;
+  border-top: 1px solid #1f2a3c;
+}
+.rough-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 2px;
+  min-width: 0;
+}
+.rough-row .rough-stamp {
+  font-variant-numeric: tabular-nums;
+  padding: 5px 0;
+  color: #8ba2ba;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  text-align: left;
+}
+.rough-row .rough-stamp:hover {
+  color: var(--sky);
+}
+.rough-layout .rough-word {
+  padding: 2px 4px;
+  min-width: 22px;
+  font-size: 15px;
+  line-height: 22px;
+  background: #172235;
+  border-color: transparent;
+  border-radius: 5px;
+  color: #dbe5f4;
+}
+.rough-layout .rough-word.suggest {
+  color: #ffc28a;
+  background: #382d26;
+}
+.rough-layout .rough-word[aria-pressed="true"] {
+  background: #41262f;
+  color: var(--cut-color);
+  text-decoration: line-through;
+}
+.rough-layout .rough-word:hover,
+.rough-layout .rough-word[aria-current="true"] {
+  border-color: var(--sky);
+  color: #fff;
+  background: #10516b;
+}
+.rough-layout .rough-word[aria-current="true"][aria-pressed="true"] {
+  background: #6c303a;
+}
+.rough-info h2 {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.rough-info p,
+.rough-info label,
+.rough-info aside {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.rough-info {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+.rough-pending {
+  margin: 12px 0;
+}
+.rough-item {
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid #202e41;
+}
+.rough-item:first-child {
+  border: 0;
+  padding-top: 0;
+}
+.rough-item button:first-child {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 0;
+  line-height: 1.5;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: var(--cut-color);
+}
+.rough-item button:first-child:hover small {
+  color: var(--sky);
+}
+.rough-item span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.rough-item small {
+  font-variant-numeric: tabular-nums;
+}
+.rough-item button:last-child {
+  padding: 5px 8px;
+}
+.rough-submit {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.rough-submit div {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rough-submit strong {
+  font-size: 15px;
+  color: #dbe5f4;
+  font-variant-numeric: tabular-nums;
+}
+.rough-submit button {
+  width: 100%;
+  padding: 10px;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.rough-track {
+  grid-column: 1/-1;
+  background: #101825;
+  padding: 12px 22px 18px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.rough-track-tools {
+  justify-content: start;
+  gap: 16px;
+}
+.rough-track-tools strong {
+  font-weight: 600;
+}
+.rough-time {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rough-time b {
+  font-size: 15px;
+  color: var(--sky);
+  font-weight: 600;
+}
+.rough-legend {
+  margin-left: auto;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.rough-legend::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #ff9586;
+  background: #733e4b;
+  border-radius: 3px;
+}
+.rough-zoom {
+  display: flex;
+  border-radius: 7px;
+  padding: 2px;
+  background: #090f1a;
+}
+.rough-zoom button {
+  min-width: 43px;
+  font-size: 12px;
+  padding: 4px 8px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 5px;
+  background: none;
+}
+.rough-zoom button[aria-pressed="true"],
+.rough-zoom button:hover {
+  background: #1b344b;
+  color: var(--sky);
+}
+.rough-ruler {
+  height: 28px;
+  position: relative;
+  font-size: 11px;
+  line-height: 22px;
+}
+.rough-ruler span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.rough-ruler span:first-child {
+  transform: none;
+}
+.rough-ruler span:last-child {
+  transform: translateX(-100%);
+}
+.rough-ruler:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    #49596b 0 1px,
+    transparent 1px 2.5%
+  );
+  border-right: 1px solid #49596b;
+}
+.rough-wave {
+  position: relative;
+  height: clamp(46px, 6.3vh, 85px);
+  background: #163145;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.rough-wave svg,
+.rough-wave input,
+.rough-wave i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.rough-wave svg {
+  width: 100%;
+  left: 0;
+  stroke: #67cfe0;
+  stroke-width: 1.35;
+}
+.rough-wave i {
+  min-width: 2px;
+}
+.rough-removed {
+  background: rgba(199, 66, 64, 0.7);
+  border-inline: 1px solid var(--cut-color);
+}
+.rough-current {
+  background: #bbf3ff45;
+  border-inline: 1px solid #b6edff;
+}
+.rough-head {
+  background: white;
+  box-shadow: 0 0 5px #030a19;
+  transform: translateX(-1px);
+}
+.rough-head::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 0;
+  border: 6px solid transparent;
+  border-top-color: white;
+}
+.rough-wave:focus-within {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+.rough-wave input[type="range"] {
+  left: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: auto;
+  cursor: crosshair;
+  opacity: 0;
+  appearance: none;
+}
+.rough-wave input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+}
+.rough-wave input[type="range"]::-moz-range-thumb {
+  width: 1px;
+  border: 0;
+}
+@media (max-width: 1100px) {
+  .rough-layout section {
+    padding: 14px;
+  }
+  main.rough-layout:not([hidden]) {
+    grid-template-columns: 316px minmax(0, 1fr) 238px;
+  }
+  .rough-layout center {
+    padding: 10px;
+  }
+  .rough-bulk label {
+    font-size: 13px;
+  }
+  .rough-item small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 820px) {
+  main.rough-layout:not([hidden]) {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(340px, 1fr) auto 300px;
+    height: auto;
+  }
+  .rough-script {
+    max-height: 65dvh;
+  }
+  .rough-view {
+    max-height: 65dvh;
+  }
+  .rough-inspector {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+  .rough-layout .rough-info {
+    display: none;
+  }
+  .rough-track {
+    grid-row: 2;
+    padding: 10px;
+  }
+  .rough-legend {
+    display: none;
+  }
+  .rough-zoom {
+    margin-left: auto;
+  }
+  .rough-track-tools {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .rough-bulk {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+}

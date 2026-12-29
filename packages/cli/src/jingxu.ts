@@ -1,0 +1,399 @@
+import { suggestRough } from "./rough-plan";
+import type { RawTranscriptItem } from "../../../apps/server/src/media/transcript-cleaner";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openAsBlob,
+  openSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
+import { parseArgs } from "node:util";
+import {
+  type ReviewState,
+  sampleTarget,
+  stageNames,
+  phaseNames,
+} from "@workbench/schema";
+import {
+  type Keep,
+  buildCutArollAndProxy,
+  probeVideo,
+} from "../../../apps/server/src/media/ffmpeg";
+import { remapWordsToCutTimeline } from "../../../apps/server/src/media/transcript-cleaner";
+import {
+  safeId,
+  read,
+  write,
+} from "../../../apps/server/src/store/project-store";
+
+const root = resolve(import.meta.dirname, "../../.."),
+  projects = join(root, "projects");
+const api = "http://127.0.0.1:4310",
+  ui = "http://localhost:5173";
+const usage = [
+  "pnpm jingxu start 原片 [--script 稿件.txt] [--brief 需求] [--engine tinyasr|whisper|none]",
+  "pnpm jingxu prepare 原片 [同上]  仅建项目并生成可编辑粗剪方案，适合导演先判断删留",
+  "pnpm jingxu plan 项目编号 [--engine whisper]  转写失败后原地重试",
+  "pnpm jingxu rough 项目编号 修订号 保留段.json [--summary 说明]",
+  "pnpm jingxu status 项目编号  |  pnpm jingxu wait 项目编号 [--seconds 300]",
+  "pnpm jingxu submit 项目编号 修订号 rough|sample|full 审片.mp4 --source 可编辑工程 [--summary 说明]",
+  "pnpm jingxu list  |  pnpm jingxu serve",
+].join("\n");
+
+async function connected(url: string) {
+  let reply: Response;
+  try {
+    reply = await fetch(url + "/api/jingxu", {
+      signal: AbortSignal.timeout(2000),
+      redirect: "error",
+    });
+  } catch {
+    return false;
+  }
+  const data = await reply.json().catch(() => null);
+  if (!reply.ok || data?.protocol !== 1 || data.root !== realpathSync(projects))
+    throw Error(
+      "本机端口已被旧版本或另一份工作台占用，请先检查并关闭旧服务。没有发送素材。",
+    );
+  return true;
+}
+async function ensureServer() {
+  mkdirSync(projects, { recursive: true });
+  const server = await connected(api);
+  if (server && (await connected(ui))) return;
+  // 在没有现成服务时启动本仓库。日志、媒体都留在 projects 下，关闭对话不影响浏览器继续看片。
+  const fd = openSync(join(projects, "review-server.log"), "a");
+  try {
+    const proc = spawn(
+      "pnpm",
+      server ? ["--filter", "@workbench/web", "dev", "--strictPort"] : ["dev"],
+      { cwd: root, detached: true, stdio: ["ignore", fd, fd] },
+    );
+    proc.unref();
+    for (let i = 0; i < 80; i++) {
+      await sleep(300);
+      if (proc.exitCode !== null) break;
+      if ((await connected(api)) && (await connected(ui))) return;
+    }
+  } finally {
+    closeSync(fd);
+  }
+  throw Error(
+    "镜序未就绪，请查看 projects/review-server.log，确认端口 4310 和 5173。",
+  );
+}
+async function request(path: string, body?: object | Blob) {
+  const binary = body instanceof Blob;
+  const r = await fetch(api + "/api/projects" + path, {
+    redirect: "error",
+    method: body ? "POST" : "GET",
+    headers: body
+      ? {
+          "content-type": binary
+            ? "application/octet-stream"
+            : "application/json",
+        }
+      : undefined,
+    body: body ? (binary ? body : JSON.stringify(body)) : undefined,
+  });
+  const result = await r.json();
+  if (!r.ok) throw Error(result.message ?? "工作台请求失败");
+  return result;
+}
+const reviewPath = (id: string) => "/" + safeId(id) + "/review";
+const directory = (id: string) => join(projects, safeId(id));
+const state = (id: string): Promise<ReviewState> => request(reviewPath(id));
+function working(s: ReviewState, rev: string, stage: string) {
+  if (s.phase !== "working" || s.stage !== stage || String(s.revision) !== rev)
+    throw Error("交片任务已变化或正在等待本人审片，请重新读取 status");
+}
+
+async function describe(s: ReviewState) {
+  const d = directory(s.projectId),
+    last = s.versions.at(-1);
+  const todo =
+    s.phase !== "working"
+      ? phaseNames[s.phase] + "，停在这里，不能代替用户操作"
+      : last?.decision === "revise"
+        ? "只修改本阶段退回版，逐条回应批注，保留其余部分"
+        : s.stage === "rough"
+          ? "先听原片，完成粗剪，交回审片"
+          : s.stage === "sample"
+            ? "基于已通过粗剪，制作一段带原声的代表性样片"
+            : "沿用已通过的粗剪和样片方向制作全片，交回终审";
+  const assets = await request("/" + s.projectId + "/assets");
+  return {
+    projectId: s.projectId,
+    reviewUrl: ui + "/?review=" + s.projectId,
+    stage: s.stage,
+    phase: s.phase,
+    revision: s.revision,
+    task: todo,
+    brief: s.brief,
+    dir: d,
+    raw: join(d, "raw.mp4"),
+    edits: join(d, "edits"),
+    words: existsSync(join(d, "words.json"))
+      ? join(d, "words.json")
+      : undefined,
+    director: join(root, "skills/motion-director/SKILL.md"),
+    targetSeconds: s.stage === "sample" ? sampleTarget(s) : undefined,
+    materials: assets
+      .filter((m: any) => m.role === "asset")
+      .map((m: any) => ({
+        path: join(d, m.assetPath),
+        name: m.name,
+        usage: m.usage,
+      })),
+    versions: s.versions.map((v) => ({
+      stage: v.stage,
+      number: v.number,
+      file: join(d, "reviews", v.id + ".mp4"),
+      source: v.sourceDir,
+      summary: v.summary,
+      decision: v.decision,
+      notes: v.notes,
+      check: v.check,
+    })),
+    submit:
+      s.phase === "working"
+        ? "pnpm jingxu submit " +
+          s.projectId +
+          " " +
+          s.revision +
+          " " +
+          s.stage +
+          " 审片.mp4 --source 可编辑工程"
+        : undefined,
+    exportedFile: s.exportedFile,
+  };
+}
+
+async function submit(
+  s: ReviewState,
+  path: string,
+  source: string,
+  summary: string,
+) {
+  const video = realpathSync(resolve(path)),
+    edit = realpathSync(resolve(source));
+  if (
+    !statSync(video).isFile() ||
+    !video.toLowerCase().endsWith(".mp4") ||
+    video === edit
+  )
+    throw Error("请交付 MP4 和单独的可编辑工程路径");
+  const query = new URLSearchParams({
+    stage: s.stage,
+    revision: String(s.revision),
+    sourceDir: edit,
+    summary,
+  });
+  return (await request(
+    reviewPath(s.projectId) + "/submit?" + query,
+    await openAsBlob(video),
+  )) as ReviewState;
+}
+
+// 自动方案只压缩有明确词间隙的长停顿，保留两侧呼吸。重录、强调、语义改口留给 Agent 结合上下文判断。
+async function plan(s: ReviewState, engine: string, script?: string) {
+  working(s, String(s.revision), "rough");
+  const id = s.projectId;
+  const d = directory(id),
+    input = read(join(d, "input.json"));
+  let words: RawTranscriptItem[] = [];
+  if (engine !== "none") {
+    if (!input.info.hasAudio) throw Error("未找到口播音轨，请检查原片");
+    await request("/" + id + "/transcribe", {
+      engine,
+      referenceScript: script,
+    });
+    for (;;) {
+      await sleep(800);
+      const data = await request("/" + id + "/transcript");
+      if (data.transcription?.phase === "failed")
+        throw Error(
+          data.transcription.error +
+            "，可改用 pnpm jingxu plan " +
+            id +
+            " --engine whisper",
+        );
+      if (!data.transcription) {
+        words = data.words;
+        break;
+      }
+    }
+  }
+  const peaks = words.length
+    ? (await request("/" + id + "/waveform")).peaks
+    : [];
+  const keep = suggestRough(input.info.durationSec, words, peaks);
+  const work = mkdtempSync(join(d, "edits", "plan-"));
+  write(join(work, "candidates.json"), words);
+  write(join(work, "keep.json"), keep);
+  return join(work, "keep.json");
+}
+
+async function rough(s: ReviewState, path: string, summary?: string) {
+  const d = directory(s.projectId),
+    raw = join(d, "raw.mp4");
+  const keep: Keep[] = read(resolve(path));
+  if (
+    !Array.isArray(keep) ||
+    !keep.length ||
+    keep.some(
+      (k, i) =>
+        !k ||
+        typeof k.id !== "string" ||
+        !k.id.trim() ||
+        !Number.isFinite(k.srcStartSec) ||
+        !Number.isFinite(k.srcEndSec) ||
+        k.srcStartSec < 0 ||
+        k.srcEndSec <= k.srcStartSec ||
+        (i > 0 && keep[i - 1].srcEndSec > k.srcStartSec),
+    ) ||
+    new Set(keep.map((k) => k.id)).size !== keep.length
+  )
+    throw Error("保留段需按原片顺序排列，编号唯一，时间范围有效且不重叠");
+  const edit = mkdtempSync(join(d, "edits", "rough-"));
+  write(join(edit, "keep.json"), keep);
+  const result = await buildCutArollAndProxy(raw, keep, edit);
+  write(join(edit, "segments.json"), result.mappedSegments);
+  const words = join(d, "words.json");
+  if (existsSync(words)) {
+    const aligned = remapWordsToCutTimeline(read(words), result.mappedSegments);
+    write(
+      join(edit, "words.json"),
+      aligned.map((w) => ({
+        ...w,
+        startSec: w.startFrame / 30,
+        endSec: w.endFrame / 30,
+      })),
+    );
+  }
+  const duration = (await probeVideo(raw)).durationSec;
+  const reduced = Math.max(0, duration - result.durationFrames / 30);
+  const message =
+    summary ||
+    "原片 " +
+      duration.toFixed(1) +
+      " 秒 · 保留 " +
+      keep.length +
+      " 段 · 剪去 " +
+      reduced.toFixed(1) +
+      " 秒";
+  return submit(s, result.cutVideoPath, edit, message);
+}
+
+async function main() {
+  const {
+    values,
+    positionals: [cmd, arg, rev, stage, file],
+  } = parseArgs({
+    allowPositionals: true,
+    options: {
+      engine: { type: "string", default: "tinyasr" },
+      brief: { type: "string" },
+      script: { type: "string" },
+      summary: { type: "string" },
+      source: { type: "string" },
+      seconds: { type: "string" },
+      help: { type: "boolean" },
+    },
+  });
+  if (!cmd || values.help) {
+    console.log(usage);
+    return;
+  }
+  if (
+    ![
+      "start",
+      "prepare",
+      "plan",
+      "status",
+      "rough",
+      "submit",
+      "wait",
+      "list",
+      "serve",
+    ].includes(cmd)
+  )
+    throw Error(usage);
+  if (!["tinyasr", "whisper", "none"].includes(values.engine))
+    throw Error("未知转写方式");
+  await ensureServer();
+  if (cmd === "serve") return { url: ui };
+  if (cmd === "list")
+    return (await request(""))
+      .filter((x: any) => x.review)
+      .map((x: any) => ({
+        ...x,
+        label: stageNames[x.review.stage as ReviewState["stage"]],
+      }));
+  if (!arg) throw Error(usage);
+  const script = values.script
+    ? readFileSync(resolve(values.script), "utf8")
+    : undefined;
+  if (cmd === "start" || cmd === "prepare" || cmd === "plan") {
+    let id = arg;
+    if (cmd !== "plan") {
+      const file = realpathSync(resolve(arg));
+      if (!statSync(file).isFile()) throw Error("请提供本机口播视频文件");
+      await probeVideo(file);
+      const query = new URLSearchParams({
+        workflow: "review",
+        name: basename(file),
+        brief: values.brief ?? "",
+      });
+      id = (await request("?" + query, await openAsBlob(file))).projectId;
+      console.error("项目已建立 " + id + "，如需重试请沿用此编号。");
+    }
+    const s = await state(id);
+    const keep = await plan(s, values.engine, script);
+    if (cmd === "start") return describe(await rough(s, keep, values.summary));
+    return {
+      ...(await describe(s)),
+      keep,
+      roughCommand:
+        "pnpm jingxu rough " +
+        id +
+        " " +
+        s.revision +
+        " " +
+        JSON.stringify(keep),
+    };
+  }
+  let s = await state(arg);
+  if (cmd === "wait") {
+    const seconds = Number(values.seconds ?? 300);
+    if (!Number.isFinite(seconds) || seconds < 0)
+      throw Error("等待时长应为非负秒数");
+    const until = Date.now() + seconds * 1000;
+    while (s.phase === "review" && Date.now() < until) {
+      await sleep(1800);
+      s = await state(arg);
+    }
+  } else if (cmd === "rough" && stage) {
+    working(s, rev, "rough");
+    s = await rough(s, stage, values.summary);
+  } else if (cmd === "submit" && file && values.source) {
+    working(s, rev, stage);
+    s = await submit(s, file, values.source, values.summary ?? "");
+  } else if (cmd !== "status") throw Error(usage);
+  return describe(s);
+}
+main()
+  .then((data) => {
+    if (data) console.log(JSON.stringify(data, null, 2));
+  })
+  .catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });

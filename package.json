@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "jingxu": "node --import tsx packages/cli/src/jingxu.ts",
     "test": "mkdir -p projects && pnpm -r test",
     "build": "pnpm -r build",
     "workbench": "node --import tsx packages/cli/src/index.ts",

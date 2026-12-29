@@ -6,3 +6,4 @@ export * from "./utils";
 export * from "./course";
 export * from "./hits";
 export * from "./director";
+export * from "./review";

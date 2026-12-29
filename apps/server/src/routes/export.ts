@@ -1,3 +1,4 @@
+import { hasReview } from "./review";
 import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { base, type Context } from "../app";
@@ -75,6 +76,8 @@ export function exportsApi({ app, store, events }: Context) {
       d = store.dir(id),
       t = store.loadTimeline(id),
       { mode, sceneId } = r.body;
+    // 分阶段项目只能导出本人终审通过的那一版，旧时间线的渲染入口不参与交片。
+    if (hasReview(d)) throw Error("请回到审片页，终审通过后手动导出");
     const onProgress = (p: object) =>
       events.send(id, "job:progress", { job: "render", ...p });
     if (mode === "scene_alpha" && sceneId) {

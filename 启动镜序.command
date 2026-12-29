@@ -19,6 +19,17 @@ fi
 # 后端端口固定，若 Vite 换到另一端口又连上旧服务，会让用户误以为正在操作新工程。
 url=http://localhost:5173
 if /usr/sbin/lsof -nP -iTCP:4310 -iTCP:5173 -sTCP:LISTEN >/dev/null 2>&1; then
+  # Agent 可能已经在后台启动了当前项目。先核对服务实例，再复用，不去关闭别人的进程。
+  if node --input-type=module -e '
+    import {realpathSync} from "node:fs";
+    const r=await fetch("http://localhost:5173/api/jingxu",{signal:AbortSignal.timeout(3000),redirect:"error"});
+    const data=await r.json();
+    if(!r.ok || data.protocol!==1 || data.root!==realpathSync("projects"))process.exit(1);
+  ' 2>/dev/null; then
+    print "镜序已在运行 $url"
+    if [[ "${WORKBENCH_NO_OPEN:-0}" != 1 ]]; then /usr/bin/open "$url"; fi
+    exit 0
+  fi
   print -u2 "端口 4310 或 5173 已占用。若已启动镜序，请回到原来的页面。否则请先检查占用端口的程序。"
   exit 1
 fi

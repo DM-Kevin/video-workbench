@@ -1,3 +1,4 @@
+import { reviewRoutes } from "./routes/review";
 import Fastify, { type FastifyInstance } from "fastify";
 import serve from "@fastify/static";
 import { ProjectStore, TimelineConflict } from "./store/project-store";
@@ -43,7 +44,7 @@ export function buildApp(o: { projectsRoot: string; audioAssetsRoot: string }) {
     reply.hijack();
     await events.connect(id, d, reply.raw);
   });
-  for (const register of [projects, timeline, exportsApi])
+  for (const register of [projects, timeline, exportsApi, reviewRoutes])
     register({ app, store, events, audioAssetsRoot: o.audioAssetsRoot });
   return app;
 }

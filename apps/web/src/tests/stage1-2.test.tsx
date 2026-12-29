@@ -23,6 +23,8 @@ it("静音与手工删留", () => {
       onTranscribe={vi.fn()}
     />,
   );
+  // 新稿的建议须经用户确认后才进入待删区。
+  fireEvent.click(screen.getByRole("checkbox", { name: /勾选全部建议删除项/ }));
   fireEvent.click(screen.getByText("今天"));
   fireEvent.click(screen.getByText("锁定粗剪"));
   expect(lock).toHaveBeenCalledWith([
@@ -111,4 +113,31 @@ it("转写晚到时保留已输入或主动清空的草稿，换项目后重新�
   rerender(renderOne("b", ""));
   rerender(renderOne("b", "下一条原稿"));
   expect(box().value).toBe("下一条原稿");
+});
+
+it("转写时显示当前阶段，避免重复转写和提前锁定，失败可重试", () => {
+  const show = (
+    transcription: React.ComponentProps<
+      typeof Stage1TranscriptEditor
+    >["transcription"],
+  ) => (
+    <Stage1TranscriptEditor
+      words={[]}
+      onLock={vi.fn()}
+      onTranscribe={vi.fn()}
+      transcription={transcription}
+    />
+  );
+  const { rerender } = render(show({ phase: "download", percent: 42 }));
+  expect(screen.getByRole("status").textContent).toMatch(/下载.*42%/);
+  expect(screen.getByText("锁定粗剪").hasAttribute("disabled")).toBe(true);
+  rerender(show({ phase: "recognize", percent: 0 }));
+  expect(screen.getByRole("status").textContent).toContain("识别");
+  expect(screen.getByRole("status").textContent).not.toContain("0%");
+  rerender(show({ phase: "recognize", percent: 30 }));
+  expect(screen.getByRole("status").textContent).toContain("30%");
+  expect(screen.getByText(/转写中/).hasAttribute("disabled")).toBe(true);
+  rerender(show({ phase: "failed", error: "模型加载失败" }));
+  expect(screen.getByRole("alert").textContent).toContain("模型加载失败");
+  expect(screen.getByText(/重试/).hasAttribute("disabled")).toBe(false);
 });

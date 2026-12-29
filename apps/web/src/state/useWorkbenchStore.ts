@@ -27,6 +27,7 @@ export function useWorkbenchStore() {
     timer = useRef<number>(0),
     active = useRef(""),
     sequence = useRef(0),
+    transcriptSequence = useRef({ read: 0, event: 0 }),
     etag = useRef(""),
     current = useRef<TimelineProject>(undefined),
     dirty = useRef<TimelineProject>(undefined),
@@ -182,6 +183,51 @@ export function useWorkbenchStore() {
     current.current = t;
     set(t);
   }
+  // 转写与时间线独立。切换项目、转写完成或 SSE 重连后，旧请求不得回写过时的进度。
+  async function loadTranscript() {
+    const version = transcriptSequence.current;
+    const ticket = ++version.read,
+      event = version.event;
+    const data = await api(path + "transcript");
+    if (active.current !== project || ticket !== version.read) return;
+    // 读原稿的同时可能收到更新的进度，只舍弃旧进度，仍要显示原稿和媒体时长。
+    const preserveStatus = event !== version.event;
+    words((previous: typeof transcript) => ({
+      ...data,
+      transcription: preserveStatus
+        ? previous.transcription
+        : data.transcription,
+      // 重新连接常常只改变进度。复用未变化的数组，避免编辑器把手动删留重置为系统建议。
+      words:
+        JSON.stringify(previous.words) === JSON.stringify(data.words)
+          ? previous.words
+          : data.words,
+    }));
+  }
+  async function transcribe(
+    referenceScript: string,
+    engine: "tinyasr" | "whisper" = "tinyasr",
+  ) {
+    const starting = { phase: "extract", engine, startedAt: Date.now() };
+    transcriptSequence.current.event++;
+    words((old: typeof transcript) => ({ ...old, transcription: starting }));
+    try {
+      await api(path + "transcribe", { referenceScript, engine });
+    } catch (e) {
+      if (active.current !== project) return;
+      if (!(e instanceof ApiError && e.status === 409)) {
+        transcriptSequence.current.event++;
+        words((old: typeof transcript) =>
+          old.transcription === starting
+            ? { ...old, transcription: { phase: "failed", error: String(e) } }
+            : old,
+        );
+        return;
+      }
+    }
+    // 另一页已提交时同样接上现有任务。首次点击也可能早于事件流连通。
+    if (active.current === project) await loadTranscript();
+  }
   useEffect(() => {
     active.current = project;
     current.current = undefined;
@@ -193,30 +239,37 @@ export function useWorkbenchStore() {
     if (!project) return;
     let live = true;
     const stream = events(project);
-    const load = () =>
-      api(path + "transcript").then((x) => {
-        if (live) words(x);
-      });
-    load();
+    loadTranscript();
     reload();
     pending(undefined);
     job(undefined);
     seek(0);
     stream.onopen = () => {
+      if (!live) return;
       connect(true);
+      loadTranscript();
       reload();
     };
     stream.onerror = () => connect(false);
     stream.addEventListener("timeline:updated", () => reload());
     stream.addEventListener("assets:updated", () => reload());
     stream.addEventListener("job:progress", (e) => {
+      if (!live) return;
       const p = JSON.parse(e.data);
+      if (p.job === "transcribe") {
+        if (p.progress === 1) loadTranscript();
+        else {
+          transcriptSequence.current.event++;
+          words((old: typeof transcript) => ({ ...old, transcription: p }));
+        }
+        return;
+      }
       job(p);
       if (p.error) alert(p.error);
-      if (p.job === "transcribe" && p.progress === 1) load();
     });
     return () => {
       live = false;
+      transcriptSequence.current.read++;
       active.current = "";
       sequence.current++;
       clearTimeout(timer.current);
@@ -237,6 +290,7 @@ export function useWorkbenchStore() {
     pendingTask,
     sseConnected,
     transcript,
+    transcribe,
     progress,
     auto,
     mode,

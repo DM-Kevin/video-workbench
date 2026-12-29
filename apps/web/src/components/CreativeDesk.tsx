@@ -29,7 +29,7 @@ const time = (sec: number) => {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // 这里的坐标始终相对视频自身。容器只包住画面，窗口变化和横竖屏切换不改变选区含义。
-function DrawLayer({
+export function DrawLayer({
   box,
   change,
   finish,
@@ -88,7 +88,7 @@ function DrawLayer({
     </div>
   );
 }
-function Selection({ box }: { box: Box }) {
+export function Selection({ box }: { box: Box }) {
   return (
     <span
       className="cd-rect"

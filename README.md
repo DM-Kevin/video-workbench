@@ -2,24 +2,41 @@
 
 **[录完口播后怎么剪](docs/after-recording.md)**　·　[独立导演技能 ZIP](downloads/motion-director.zip)　·　[查看导演指南](skills/motion-director/SKILL.md)
 
-用工作台保管素材、预览版本和给出修改意见。新片默认进入「自由创作」。[独立导演技能](skills/motion-director/SKILL.md)可交给任何能读文件的 Agent，也能单独用于已有剪辑项目。工作台内置时间线继续服务需要编辑镜头参数、核验数据及回滚的项目。
+新片从 Agent 对话开始。把口播路径发给 [镜序审片技能](skills/jingxu-review/SKILL.md) 和 [导演技能](skills/motion-director/SKILL.md)，用户只需打开 Agent 返回的同一个链接。粗剪通过后交 15 秒样片，样片通过后交全片。每一轮都能批注、退回、重新审片，终审和正式导出分开确认。
+
+> 我的口播在「/这里换成视频路径.mov」。用 jingxu-review 和 motion-director 先粗剪。交给我审完再做 15 秒样片，样片通过后再做全片，导出由我决定。
 
 ## 首次安装
 
 已安装过的 Mac 可以直接双击仓库根目录的 `启动镜序.command`。第一次在新电脑上使用，请先准备以下工具，并用有私有仓库权限的 GitHub 账号克隆到全英文路径。用 Git 克隆可保留技能目录中的相对符号链接。
 
-工作台本机环境使用 Node 22、pnpm 9、FFmpeg 和 ffprobe。跨设备打包另需 Python 3，内置渲染使用本机 Chrome 和中文字体，自动转写使用本机 Whisper CLI（优先 `/opt/homebrew/bin/whisper`，其次从 PATH 查找）。如需指定其他安装位置，在仓库根目录 `.env.local` 中设置 `WHISPER_BIN` 为可执行文件的完整路径后重启。仅使用独立技能设计分镜时无需这些依赖。首次转写会按需下载模型，默认 medium。可用 `WHISPER_MODEL=tiny pnpm dev` 做低资源测试，注意校对识别结果。
+工作台本机环境使用 Node 22、pnpm 9、FFmpeg 和 ffprobe。跨设备打包另需 Python 3，内置渲染使用本机 Chrome 和中文字体。仅使用独立技能设计分镜时无需这些依赖。
+
+新转写默认使用 [TinyASR 简体中文](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0)。首次使用通过系统 curl 从 GitHub 下载并校验约 38 MB 的运行文件和模型，缓存在 `~/.cache/jingxu/tinyasr/版本号`，可用 `TINYASR_CACHE` 指定缓存目录。音频和原稿在本地处理。现有逐字稿仍可使用，重新转写成功后旧词表备份在项目的 `transcripts/` 目录。
+
+如需使用 Whisper，在逐字稿页选择它。默认调用本机 Whisper CLI（优先 `/opt/homebrew/bin/whisper`，其次从 PATH 查找）。可在仓库根目录 `.env.local` 中设置 `WHISPER_BIN` 指向可执行文件，或用 `WHISPER_MODEL` 更改 Whisper 的模型（默认 medium），修改后重启。
 
 ```sh
 git clone https://github.com/DM-Kevin/video-workbench.git "$HOME/Projects/video-workbench"
 cd "$HOME/Projects/video-workbench"
 pnpm install --frozen-lockfile
-pnpm dev
+node scripts/install-review-skills.mjs
 ```
 
-以后只需双击启动或在仓库根目录运行 `pnpm dev`。浏览器打开 Vite 打印的本地地址（通常为 http://localhost:5173）。API 仅监听 127.0.0.1:4310。此服务能读取本地视频，仅在本人电脑使用，勿对外转发端口。
+安装脚本将这两个技能连接到当前用户的 [Codex 技能目录](https://developers.openai.com/codex/skills/) 和 [Antigravity 技能目录](https://antigravity.google/docs/skills/)。它保留已有的同名目录。也可以直接在仓库里打开 Agent，使用 `.agents/skills/`。重开会话后用上面的口令开始。独立的 motion-director 可脱离工作台使用。
 
-## 自由创作
+## Agent 如何交片
+
+同机运行时，命令会自动启动工作台并返回本期链接。也可手动双击 `启动镜序.command`，或在根目录运行 `pnpm dev`。默认页面为 http://localhost:5173 ，接口仅监听 127.0.0.1:4310。本地服务能读取指定文件，请勿转发到公网。
+
+- **拿到路径**　`pnpm --silent jingxu prepare "原片.mov"` 创建项目、转写并输出可编辑的保留区间。导演核准删留后用输出的 roughCommand 交回粗剪。只需保守机剪时可用 `pnpm --silent jingxu start "原片.mov"`。原片可含中文名，仓库自身路径仍需纯 ASCII。
+- **跟进审片**　`pnpm --silent jingxu wait ID --seconds 300` 等待工作台的决定。等待已结束，下一轮会话用 `pnpm --silent jingxu status ID` 恢复。只在 working 状态制作本轮。仅保存批注时不能抢先动工。
+- **提交视频**　按 status 给出的阶段与修订号执行 `pnpm --silent jingxu submit ID REV STAGE "审片.mp4" --source "对应工程" --summary "本次改动"`。可以用任意剪辑工具制作有声 MP4。版本体检使用本次实际视频，检查视频时长、可听音轨、峰值、静音和黑场。样片目标为通过的粗剪长度与 15 秒之间的较小值。
+- **定稿**　审核记录写在 `projects/ID/review.json`，版本、可编辑工程和导出文件分别位于 `reviews/`、`edits/` 和 `exports/`。外部工程按提交路径另行保留。各阶段都要等用户决定，没有启动的 Agent 无法被网页自动唤醒。
+
+完整操作和异常处理见 [jingxu-review](skills/jingxu-review/SKILL.md)。以下兼容功能供手动导入和历史项目使用。
+
+## 手动导入与自由创作
 
 1. 导入视频后，选择要交给本期导演的图片、录屏、原声等，写下观众和创作需求。新片随简报提供原片。已有锁剪时使用锁剪及其秒级字幕。切回时间线即可选做转写、删留和锁剪。项目根路径保持纯 ASCII，中文文件用浏览器上传，展示名沿用原名。
 2. 点「生成创作简报」。同机可复制给能访问素材的当前 Agent。换设备时，可选择「打包给其他设备」，解压后先读 START.md。包里有主干视频、已选素材、可用的转写、修改时指定的成片和技能。请确认素材可以交给接收方。两种操作都只在本机写文件，不会外发、调用模型或直接修改时间线。
@@ -40,7 +57,7 @@ python3 -B -m unittest discover -s skills/motion-director/tests
 
 ## 可选的内置时间线
 
-1. 导入视频，粘贴可选的参考稿，开始转写。检查建议删除的静音或重复词，点击切换删留，锁定粗剪。跳过转写会保留整段且没有自动字幕。重新锁定会替换主干媒体并重置后续分镜，每次粗剪保留独立的媒体版本，以便时间线回滚。
+1. 导入视频，粘贴可选的参考稿，开始转写。可一键勾选建议删除的静音或重复词，点词定位并切换删留。拖动原片波形、点段落时间或待删片段只定位。确认后锁定粗剪。跳过转写会保留整段且没有自动字幕。重新锁定会替换主干媒体并重置后续分镜，每次粗剪保留独立的媒体版本，以便时间线回滚。
 2. 生成分镜任务，写明受众与创作意图，复制指令给当前 Agent。审核分镜、事实和配图提示词，按需上传截图或选择背景音乐。确认后再生成配图任务。内置音频为本地合成 CC0 基线，清单见 assets/audio/manifest.json，可用 node assets/audio/generate.mjs 重新生成。
 3. 选择镜头，试听前 15 秒或全片，拖动参数或点击轨道定位。框选批注后复制任务指令。修改通过 Zod 后自动保存，历史快照为每次写入前的版本。
 4. 执行质检，点击九宫格查看原图，或生成视觉复核任务。检查事实、素材、字幕、首帧和静止区间；速度超限为告警。失败时仍可导出样片。通过后导出完整 MP4，选中模板镜头可导出透明 MOV。文件位于 projects/项目编号/exports。检查实际画面遮挡与原片内容仍需人工复核。
