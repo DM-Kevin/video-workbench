@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { StyleDemo } from "./StyleDemo";
 import {
   styleLibrary,
   type VisualPlan,
@@ -51,16 +52,51 @@ function at(seconds: number) {
   );
 }
 
+// 所有链接指向已核对的提交。上游后来改名、改动行号或更新星数时，这里的依据仍可定位。
+function CodeEvidence({ code }: { code: NonNullable<StyleEntry["code"]> }) {
+  const repo = "https://github.com/" + code.repo;
+  const file = repo + "/blob/" + code.commit + "/" + code.path;
+  return (
+    <div className="jr-evidence">
+      <small>源码观察 · 未核听原声</small>
+      <a href={repo} target="_blank" rel="noopener noreferrer">
+        {code.repo} ↗
+      </a>
+      <small>
+        仓库 ★ {code.stars.toLocaleString("en-US")} · {code.license} ·{" "}
+        {code.checked}
+      </small>
+      {code.lines.map(({ from, to, finding }) => (
+        <div key={from + "-" + to}>
+          <a
+            href={file + "#L" + from + "-L" + to}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {code.path.split("/").pop()} · 第 {from}–{to} 行 ↗
+          </a>
+          <p>{finding}</p>
+        </div>
+      ))}
+      <p className="jr-heard">试讲　{code.voice}</p>
+      <p className="jr-heard">配声建议　{code.soundIdea}</p>
+    </div>
+  );
+}
+
 function StyleDetails({ entry }: { entry: StyleEntry }) {
-  const { source, moments, guide } = entry;
+  const { source, moments, guide, code } = entry;
   if (!guide) return null;
   return (
     <details className="jr-proof">
       <summary>
-        {moments?.length
-          ? "看 " + moments.length + " 处拆解与用法"
-          : "查看用法"}
+        {code
+          ? "看源码、试讲与用法"
+          : moments?.length
+            ? "看 " + moments.length + " 处拆解与用法"
+            : "查看用法"}
       </summary>
+      {code && <CodeEvidence code={code} />}
       {source && (
         <div className="jr-evidence">
           <small>
@@ -95,6 +131,27 @@ function StyleDetails({ entry }: { entry: StyleEntry }) {
   );
 }
 
+const groups = ["博主", "Remotion", "Vibe Motion"] as const;
+function groupOf(entry: StyleEntry) {
+  if (entry.origin !== "shared") return;
+  return entry.code?.category ?? (entry.source ? "博主" : undefined);
+}
+function rank(entry: StyleEntry) {
+  if (!entry.origin) return 5;
+  if (entry.origin === "local") return 0;
+  const group = groupOf(entry);
+  return group ? groups.indexOf(group) + 1 : 4;
+}
+function categoryLabel(entry: StyleEntry) {
+  if (!entry.origin) return "基础方向";
+  if (entry.origin === "local") return "我的收藏";
+  if (entry.code)
+    return entry.code.category === "Remotion"
+      ? "Remotion · 开源案例"
+      : "Vibe Motion · " + entry.code.stack;
+  return entry.source?.label.split(" · ")[0] ?? "共享方法";
+}
+
 export function StyleShelf({
   addToDraft,
 }: { addToDraft?: (name: string) => void } = {}) {
@@ -105,6 +162,7 @@ export function StyleShelf({
   });
   const [keyword, search] = useState("");
   const [scope, filter] = useState("all");
+  const [group, setGroup] = useState("");
   const [error, warn] = useState("");
   const latest = useRef(0);
   const panel = useRef<HTMLDetailsElement>(null);
@@ -112,7 +170,13 @@ export function StyleShelf({
   React.useEffect(() => {
     if (addToDraft || !panel.current) return;
     function focusShelf() {
-      if (location.hash === "#styles" && panel.current) {
+      if (
+        ["#styles", "#shared-styles"].includes(location.hash) &&
+        panel.current
+      ) {
+        filter(location.hash === "#shared-styles" ? "shared" : "all");
+        setGroup("");
+        search("");
         panel.current.open = true;
         requestAnimationFrame(() =>
           panel.current?.scrollIntoView({ block: "start" }),
@@ -139,13 +203,12 @@ export function StyleShelf({
         warn("本机风格库未更新，暂时显示已有方向。");
     }
   }
-  const cards = [...library.cards].sort(
-    (a, b) => Number(!a.origin) - Number(!b.origin),
-  );
+  const cards = [...library.cards].sort((a, b) => rank(a) - rank(b));
   const query = keyword.trim().toLowerCase();
   const shown = cards.filter(
     (c) =>
       (scope === "all" || (c.origin ?? "base") === scope) &&
+      (!group || groupOf(c) === group) &&
       (!query || JSON.stringify(c).toLowerCase().includes(query)),
   );
   return (
@@ -162,7 +225,9 @@ export function StyleShelf({
       <p>
         {addToDraft
           ? "点选只会写入草稿，保存前可自由修改。"
-          : "发参考片给 Agent，说“把这条的风格收进库”。下次交粗剪时，它可以挑选、改造或原创。"}
+          : scope === "shared"
+            ? "点播放看手法，拖动进度看细节。下方是原创无声示意，数据仅作演示。"
+            : "发参考片给 Agent，说“把这条的风格收进库”。下次交粗剪时，它可以挑选、改造或原创。"}
       </p>
       <div className="jr-style-search">
         <input
@@ -186,7 +251,10 @@ export function StyleShelf({
           <button
             key={id}
             aria-pressed={scope === id}
-            onClick={() => filter(id)}
+            onClick={() => {
+              filter(id);
+              setGroup("");
+            }}
           >
             {label}{" "}
             {id === "all"
@@ -195,6 +263,25 @@ export function StyleShelf({
           </button>
         ))}
       </nav>
+      {scope === "shared" && (
+        <nav aria-label="共享示例分类" className="jr-example-nav">
+          <button aria-pressed={!group} onClick={() => setGroup("")}>
+            全部示例
+          </button>
+          {groups.map((g) => {
+            const count = cards.filter((c) => groupOf(c) === g).length;
+            return count || group === g ? (
+              <button
+                key={g}
+                aria-pressed={group === g}
+                onClick={() => setGroup(g)}
+              >
+                {g} {count}
+              </button>
+            ) : null;
+          })}
+        </nav>
+      )}
       {error && <small role="status">{error}</small>}
       {library.warnings.map((warning, i) => (
         <small key={i}>{warning}</small>
@@ -228,13 +315,8 @@ export function StyleShelf({
       <div className="jr-card-grid">
         {shown.map((entry) => (
           <div key={entry.id} className="jr-style-item">
-            <span className="jr-category">
-              {entry.origin === "local"
-                ? "我的收藏"
-                : entry.origin === "shared"
-                  ? "共享方法"
-                  : "基础方向"}
-            </span>
+            <span className="jr-category">{categoryLabel(entry)}</span>
+            {!addToDraft && <StyleDemo entry={entry} />}
             <div className="jr-line">
               <strong>{entry.name}</strong>
               <Swatches colors={entry.colors} />

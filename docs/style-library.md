@@ -25,14 +25,43 @@
 
 平时只给口播路径也可以。导演根据这期观众最容易卡住的地方选卡，可以只借一处节奏，组合几个方法，或者自己重新设计。**粗剪时先收文字方案，通过后才做样片。** 想换方向时点“提风格意见”，选中卡片只写入草稿。提交时只改风格就能保留粗剪和时间码。
 
-下面两张共享示例来自已有的浙大猫学长和小普看片笔记。前者用一个固定参照讲误差和成本，后者把一个局部变成整体中的一格。
+## 直接用共享示例
+
+[打开共享示例库](http://localhost:5173/#shared-styles)，按「博主」「Remotion」「Vibe Motion」筛选。点「播放」看一次动作，拖动进度条比较前后。演示是为解释手法新画的无声示意，使用示例数据。工作台的示意图和节奏不会写进成片工程。
+
+挑片时可以直接说出观众会卡在哪里，让导演自己决定怎么表现。
+
+> 这期讲怎么在 GitHub 找项目。观众可能看不清搜了什么，又为什么点第一条。参考共享库的「跟着搜索词找到结果」，用我这次的录屏设计。先给我粗剪和样片构想。
+
+下面是 [10 个案例的索引与原始出处](../styles/shared/README.md)。两张博主卡来自已有的浙大猫学长、小普老师看片笔记，保留时间码和当时听到的声音。其余八张根据五个高星开源仓库的具体实现拆解。展开「看源码、试讲与用法」可以核对提交、行号、许可证和星数记录。试讲和配声是新的创作建议，未核听开源案例原声。
+
+<details>
+<summary>博主 · 解释差距与代价、局部与全貌</summary>
 
 ![从两张风格卡查看带时间码的证据、原声、应用示例与边界](style-library.png)
+
+</details>
+
+<details>
+<summary>Remotion · 搜索操作、分类统计、句子改写、实测对比</summary>
+
+![四种 Remotion 讲解方法的原创示意](style-remotion.png)
+
+</details>
+
+<details>
+<summary>Vibe Motion · 判断分支、重音排版、拆层标注、路径追踪</summary>
+
+![四种用代码编排动效的方法和迁移例句](style-vibe.png)
+
+</details>
+
+独立使用时，把 [导演技能包](../downloads/motion-director.zip) 完整解压交给 Agent，读 `SKILL.md` 和 `references/shared/README.md` 即可查卡。六个基础方向仍在 `references/styles.json`。不依赖原仓库或联网。独立包只随出包更新，工作台直接读仓库中的最新共享卡。
 
 ## 放在哪儿
 
 - **我的**　默认每张卡是 `~/.jingxu/styles/` 里一个 JSON 文件。待看片链接单独在 `pending/`。同一用户的 Codex 和 Antigravity 共用。可以备份整个个人目录。库里不保存参考视频、截图、原声音轨、完整字幕或登录凭据。原片保留在你原来的位置。
-- **共享**　仓库的 `styles/shared/` 随私有仓库分发。只有你明确选中的方法才导出。默认导出时剔除来源字段、观看记录和时间码。自由文字里可能仍有名称、内部案例等信息，提交前需另行检查。导出命令只写本机文件，不会推送 GitHub。已经附带的两张公开案例保留了原有公开出处。
+- **共享**　仓库的 `styles/shared/` 随私有仓库分发。只有你明确选中的方法才导出。默认导出时剔除来源字段、观看记录和时间码。自由文字里可能仍有名称、内部案例等信息，提交前需另行检查。导出命令只写本机文件，不会推送 GitHub。独立导演包和跨设备创作包只带明确列入打包清单的公开示例，新导出的卡不会自动加入。
 - **基础**　六个通用方向随独立导演技能分发。后续新增个人卡不需要重装技能。
 - **已审方案**　项目保留确认时的文字、参考色和创作做法。改风格库不会改旧项目。个人卡的原始作品链接、时间码和来源字段不写入样片方案。
 
@@ -47,6 +76,8 @@
 ```sh
 pnpm --silent jingxu style list
 pnpm --silent jingxu styles "对比"
+pnpm --silent jingxu styles "Vibe Motion"
+pnpm --silent jingxu style show query-to-result
 pnpm --silent jingxu style show gap-to-cost
 pnpm --silent jingxu style save "已核实的本轮卡.json"
 pnpm --silent jingxu style export 个人卡编号

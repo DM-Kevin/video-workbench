@@ -58,6 +58,70 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+describe("共享示例的来源", () => {
+  it("两个博主可以用常用称呼找到，源码可按制作方式查证，方案只交接手法", () => {
+    const { cards, warnings } = readStyleLibrary();
+    expect(warnings).toEqual([]);
+    for (const name of ["猫学长", "小普老师"]) {
+      const record = cards.find((c) => c.source?.label.includes(name));
+      expect(record?.source?.audio).toBe("heard");
+      expect(record?.moments?.length).toBeGreaterThan(0);
+    }
+    for (const kind of ["Remotion", "Vibe Motion"]) {
+      const records = cards.filter((c) => c.code?.category === kind);
+      expect(records.length).toBeGreaterThanOrEqual(4);
+      for (const c of records) {
+        expect(c.origin).toBe("shared");
+        expect(c.code!.lines.length).toBeGreaterThan(0);
+        const plan = makeVisualPlan(
+          { style: c.id, design: "按本期材料重新构图" },
+          cards,
+        );
+        expect(plan.guide).toEqual(c.guide);
+        expect(plan).not.toHaveProperty("code");
+        expect(plan.guide).not.toHaveProperty("sound");
+      }
+    }
+  });
+
+  it("拒绝把源码混为原声笔记，校验固定提交、路径、日期和行号", () => {
+    const { origin, ...example } = readStyleLibrary().cards.find(
+      (c) => c.id === "query-to-result",
+    )!;
+    expect(origin).toBe("shared");
+    expect(validateCard(example, true)).toEqual(example);
+    expect(() => saveCard(example)).toThrow();
+    expect(() =>
+      validateCard(
+        { ...example, source: card.source, moments: card.moments },
+        true,
+      ),
+    ).toThrow();
+    expect(() =>
+      validateCard(
+        { ...example, guide: { ...example.guide, sound: "猜测的原声" } },
+        true,
+      ),
+    ).toThrow();
+    for (const override of [
+      { repo: "https://other.invalid/x" },
+      { path: "../clip.tsx" },
+      { path: "src/test.tsx?access=test" },
+      { commit: "main" },
+      { checked: "2026-02-31" },
+      { stars: -1 },
+      { lines: [] },
+      { lines: [{ from: 4, to: 3, finding: "行号倒置" }] },
+    ])
+      expect(() =>
+        validateCard(
+          { ...example, code: { ...example.code, ...override } },
+          true,
+        ),
+      ).toThrow();
+  });
+});
+
 describe("本机风格库", () => {
   it("只保留作品地址，短链和常见平台链接不带追踪信息", () => {
     expect(cleanUrl("https://v.douyin.com/Z9Test/?share=123")).toBe(

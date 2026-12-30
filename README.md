@@ -10,6 +10,8 @@
 
 发送参考片或可访问的分享链接给 [style-extractor](skills/style-extractor/SKILL.md)，说“这条收进风格库”。Agent 看实际画面、听原声，写出带时间码的观察与跨选题用法。私人记录留在本机。导演按内容选择手法，工作台显示和检索。只见到封面或标题的链接先列为待看片。
 
+[共享示例库](http://localhost:5173/#shared-styles) 支持按博主、Remotion 和 Vibe Motion 浏览。每张示例可播放、暂停和拖动。打开[案例索引](styles/shared/README.md)可查看口播问题和出处。工作台里的无声示意只解释手法，导演按本期口播重新组织画面与声音。
+
 [看图文说明](docs/style-library.md)　·　[打开本机风格库](http://localhost:5173/#styles)　·　[独立风格提取技能 ZIP](downloads/style-extractor.zip)
 
 ## 首次安装
@@ -53,7 +55,7 @@ node scripts/install-review-skills.mjs
 
 ## 把导演技能单独带走
 
-可下载[已打包的独立技能](downloads/motion-director.zip)，或复制整个 `skills/motion-director/` 目录。可复制到目标项目的 `.agents/skills/`，也能直接让 Agent 阅读里面的 `SKILL.md`。工具按需加载。与镜序的交接约定单独保留在 [时间线适配器](skills/workbench-director/SKILL.md)。仓库开发时从根目录执行下面的命令，生成新 ZIP 并检查引用、解压和依赖边界。
+[独立技能 ZIP](downloads/motion-director.zip) 包含十张公开共享示例。也可只复制 `skills/motion-director/` 目录使用基础方向，需要公开示例时可选读项目里的 `styles/shared/README.md`。可复制到目标项目的 `.agents/skills/`，也能直接让 Agent 阅读里面的 `SKILL.md`。工具按需加载。与镜序的交接约定单独保留在 [时间线适配器](skills/workbench-director/SKILL.md)。仓库开发时从根目录执行下面的命令，生成新 ZIP 并检查引用、解压和依赖边界。
 
 ```sh
 python3 scripts/pack-director.py motion-director.zip

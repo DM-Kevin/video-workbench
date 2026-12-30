@@ -101,6 +101,22 @@ it("本地 ZIP 只带本次简报与勾选内容、审核成片、独立技能�
   expect(bundlePath.startsWith(join(d, "requests/"))).toBe(true);
   const { brief, files, start } = inspect(bundlePath);
   expect(start).toContain(".agents/skills/motion-director/SKILL.md");
+  // 安装包与跨设备创作包都从同一个公开清单取卡。手工导入的私人记录不应跟随任务离开本机。
+  const shared = ".agents/skills/motion-director/references/shared/";
+  for (const name of [
+    "README.md",
+    "gap-to-cost.json",
+    "example-to-whole.json",
+    "layers-apart.json",
+    "query-to-result.json",
+  ]) {
+    expect(files[shared + name]).toBe(
+      digest(resolve("../../styles/shared", name)),
+    );
+  }
+  expect(
+    Object.keys(files).filter((path) => path.startsWith(shared)),
+  ).toHaveLength(11);
   expect(start).not.toContain(payload.instruction);
   expect(JSON.stringify(brief)).not.toContain(root);
   expect(brief.assets[0].usage).toContain("原作者甲");

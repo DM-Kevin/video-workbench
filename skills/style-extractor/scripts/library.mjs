@@ -98,8 +98,74 @@ export function cleanUrl(value) {
   fail("无法安全精简这个链接。请使用作品页，或只填来源简称。");
 }
 
+// 开源案例按固定提交和行号复核。只接收仓库、文件和行号，展示时再拼出 GitHub 链接。
+// 不接收可执行脚本、任意跳转地址或文件系统路径，加载风格库时也无需联网。
+// 星数记录核对日的仓库数据，选材门槛由维护者决定，不影响其他 Agent 读取已有卡。
+function validateCode(code) {
+  object(code, [
+    "category",
+    "stack",
+    "repo",
+    "commit",
+    "path",
+    "stars",
+    "checked",
+    "license",
+    "lines",
+    "voice",
+    "soundIdea",
+  ]);
+  const { category, stars, lines } = code;
+  const repo = line(code.repo, "GitHub 仓库", 150);
+  const commit = line(code.commit, "提交", 40);
+  const path = line(code.path, "源码路径", 512);
+  const checked = line(code.checked, "核对日期", 10);
+  if (!["Remotion", "Vibe Motion"].includes(category))
+    fail("请选择案例所属分类");
+  if (
+    !/^[\w-]+\/[\w-][\w.-]*$/.test(repo) ||
+    !/^[a-f0-9]{40}$/.test(commit) ||
+    !path.split("/").every((part) => /^[\w-][\w.-]*$/.test(part))
+  )
+    fail("请提供公开仓库、完整提交编号和仓库内的源码文件");
+  if (
+    !Number.isSafeInteger(stars) ||
+    stars < 0 ||
+    !/^\d{4}-\d\d-\d\d$/.test(checked) ||
+    !Number.isFinite(Date.parse(checked)) ||
+    new Date(checked).toISOString().slice(0, 10) !== checked
+  )
+    fail("请核对仓库星数和日期");
+  if (!Array.isArray(lines) || lines.length < 1 || lines.length > 10)
+    fail("请附带 1 至 10 处源码依据");
+  return {
+    category,
+    stack: line(code.stack, "实现工具", 64),
+    repo,
+    commit,
+    path,
+    stars,
+    checked,
+    license: line(code.license, "许可标识", 64),
+    lines: lines.map((item) => {
+      object(item, ["from", "to", "finding"]);
+      const { from, to } = item;
+      if (
+        !Number.isSafeInteger(from) ||
+        !Number.isSafeInteger(to) ||
+        from < 1 ||
+        to < from
+      )
+        fail("源码行号必须为递增的正整数");
+      return { from, to, finding: line(item.finding, "代码观察") };
+    }),
+    voice: line(code.voice, "试讲口播"),
+    soundIdea: line(code.soundIdea, "配音建议"),
+  };
+}
+
 export function validateCard(raw, shared = false) {
-  object(raw, [...fields, "source", "moments"]);
+  object(raw, [...fields, "source", "moments", "code"]);
   const {
     id,
     name,
@@ -133,6 +199,17 @@ export function validateCard(raw, shared = false) {
   for (const key of required) clean.guide[key] = line(guide[key], key);
   if (guide.sound !== undefined)
     clean.guide.sound = line(guide.sound, "声画关系");
+  // 源码能说明动作如何调度，不能用行号假装看过或听过原片。个人收片流程仍然要求真实的时间码。
+  if (raw.code !== undefined) {
+    if (
+      !shared ||
+      source !== undefined ||
+      moments !== undefined ||
+      clean.guide.sound !== undefined
+    )
+      fail("源码仅用于共享示例，请将原片记录和核听结果分开");
+    return { ...clean, code: validateCode(raw.code) };
+  }
   // 只有经过主动精简的共享卡可以没有原片信息。个人库必须先看过实际画面，至少说明一段因果关系。
   if (shared && source === undefined && moments === undefined) return clean;
   object(source, ["label", "url", "basis", "audio"]);

@@ -180,7 +180,10 @@ async function describe(s: ReviewState) {
             name: x.name,
             id: x.id,
             use: x.use,
-            tags: x.tags,
+            // 只附分类和工具供筛选。具体源码、示意口播和配声建议由 Agent 按需查阅。
+            tags: x.code
+              ? [...new Set([x.code.category, x.code.stack, ...(x.tags ?? [])])]
+              : x.tags,
           }))
         : undefined,
     brief: s.brief,

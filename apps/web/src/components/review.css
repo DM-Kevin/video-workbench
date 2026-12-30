@@ -830,6 +830,52 @@
 .jr-shelf:not(.jr-inline-shelf) .jr-proof {
   margin-top: auto;
 }
+/* 在详情展开时让相邻卡片保持原有高度，避免把它的展开按钮推到屏幕以外。 */
+.jr-shelf .jr-card-grid:has(.jr-proof[open]) .jr-style-item {
+  height: auto;
+}
+.jr-shelf nav.jr-example-nav {
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--jr-line);
+}
+.jr-example-nav button {
+  padding: 4px 9px;
+  border-color: transparent;
+  font-size: 12px;
+}
+.jr-demo {
+  border-radius: 7px;
+  overflow: hidden;
+  margin: 3px 0 12px;
+  background: #13243a;
+}
+.jr-demo svg {
+  display: block;
+  width: 100%;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.jr-demo > div {
+  background: #0a1421;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.jr-demo button {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.jr .jr-demo input[type="range"] {
+  min-width: 0;
+  flex: 1;
+  width: 0;
+  height: 24px;
+  cursor: pointer;
+  accent-color: var(--jr-mint);
+  margin: 0;
+}
 .jr-category {
   display: block;
   font-size: 11px;

@@ -15,6 +15,20 @@ export type StyleEntry = {
   origin?: "shared" | "local";
   tags?: string[];
   guide?: StyleGuide;
+  /** 仅共享案例使用。源码位置记录可复核的事实，试讲和声音建议是新设计。 */
+  code?: {
+    category: "Remotion" | "Vibe Motion";
+    stack: string;
+    repo: string;
+    commit: string;
+    path: string;
+    stars: number;
+    checked: string;
+    license: string;
+    lines: { from: number; to: number; finding: string }[];
+    voice: string;
+    soundIdea: string;
+  };
   source?: {
     label: string;
     url?: string;

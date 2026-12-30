@@ -9,6 +9,16 @@ from tempfile import TemporaryDirectory
 source = Path(__file__).resolve().parents[1] / 'skills' / 'motion-director'
 
 
+# 只有这些公开示例已确认可以随独立技能和跨设备创作包交付。不要扫描整个共享目录，
+# 以免之后用户只打算在私有仓库里共享的方法也被自动带走。个人收藏目录不在读取范围内。
+examples = source.parents[1] / 'styles/shared'
+public_cases = (
+    'gap-to-cost', 'example-to-whole',
+    'query-to-result', 'dots-regroup', 'rewrite-in-place', 'bars-in-sync',
+    'branch-on-question', 'phrase-by-phrase', 'layers-apart', 'trace-and-reveal',
+)
+
+
 def check(root):
     # 整包复制到异机后所有本地链接仍须可用，不能沿软链接回到开发目录。
     root = root.resolve()
@@ -50,8 +60,20 @@ def pack(target):
     with TemporaryDirectory() as tmp:
         archive = Path(tmp)/'director.zip'
         with ZipFile(archive, 'w') as z:
-            for p in sorted(files):
-                entry = ZipInfo(p.relative_to(source.parent).as_posix())
+            # 单一来源放在项目的共享库中。打包时展开到技能自己的 references 目录，
+            # 这样拿到 ZIP 的 Agent 无需安装工作台，也无需访问原仓库或个人收藏路径。
+            entries = {p.relative_to(source.parent).as_posix(): p for p in files}
+            for name in ['README.md', *(key + '.json' for key in public_cases)]:
+                p = examples / name
+                if p.resolve() != p or not p.is_file() or p.stat().st_size > 131072:
+                    raise ValueError('无效的共享示例 ' + name)
+                if name.endswith('.json'):
+                    card = json.loads(p.read_text(encoding='utf-8'))
+                    if card.get('id') != p.stem or not (card.get('source') or card.get('code')):
+                        raise ValueError('公开示例缺少编号或出处 ' + name)
+                entries['motion-director/references/shared/' + name] = p
+            for path, p in sorted(entries.items()):
+                entry = ZipInfo(path)
                 entry.compress_type = ZIP_DEFLATED
                 entry.external_attr = 0o100644 << 16
                 z.writestr(entry, p.read_bytes())
@@ -60,7 +82,7 @@ def pack(target):
         check(Path(tmp) / source.name)
         with target.open('xb') as new:
             new.write(archive.read_bytes())
-        print(len(files), '个文件，解压与引用核对通过', target)
+        print(len(entries), '个文件，解压与引用核对通过', target)
 
 
 if __name__ == '__main__':

@@ -47,3 +47,9 @@
 - source.label 写片名或无隐私的简称。可选 source.url 填精简后的作品链接。source.basis 直接看过用 viewed，根据现有带时间码的看片笔记提炼用 notes。source.audio 核听过用 heard、确定静音用 silent、没听到或没核听用 unavailable。
 - moments 按时间列出一至十五处证据。start、end 为原片秒数，end 大于 start。cue 用自己的话概括此时在说什么，或是什么动作触发画面变化。picture 写实际变化。已核听时至少一处 sound，描述实际听到的效果。做法写在 guide，别把以后要加的声音当成原片已有的声音。
 - text 最长 400 字，guide 各项和片段描述各 300 字。保存脚本不会替你观看或验真。只看过画面时，明确告诉用户声音还未核听。
+
+## 读到开源示例时
+
+共享卡可以单独使用 `code` 标注源码依据。`repo`、`commit`、`path` 和 `lines` 可定位到指定版本的行号。`stars` 是 `checked` 当天整个仓库的星数。`category` 是检索分类，`stack` 是示例使用的技术。导演可以换工具实现。
+
+只把 `lines[].finding` 当作代码观察。`voice`、`soundIdea` 是原创试讲和配声建议，按本期口播重新判断。此类卡不填写 `source`、`moments` 或 `guide.sound`。个人库的 `save` 不接受此类卡，继续按真实看片记录保存。
