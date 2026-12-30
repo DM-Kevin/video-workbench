@@ -46,6 +46,7 @@ description: 把口播、访谈、录屏、稿件或创作简报剪成有视觉�
 - **口播和声音**　读[声音设计](references/sound.md)。可选[混音](scripts/mix.py)和[人声时差检查](scripts/voice_check.py)，也可用原有音频工程。
 - **用户给了参考风格**　按问题查[视觉观察](references/observations.md)和[有声复看](references/listening.md)。提取能迁移的因果关系、节奏和取舍，换成当期的素材与原创表达。特定博主、图形和例子不构成必选项。
 - **开始制作或接手返修**　读[交接与修改](references/edit.md)。需要新建 Remotion 短片时可读[独立渲染](references/render.md)，已有工程可直接使用原命令。文档、脚本和附带短音均可按需取用。
+- **当前运行在 Gemini 模型上**　读[Gemini 导演校准](references/gemini.md)（非 Gemini 模型如 Codex/GPT/Claude 跳过，勿加载）。
 
 ## 看成片再交付
 
