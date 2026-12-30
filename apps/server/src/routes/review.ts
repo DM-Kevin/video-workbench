@@ -15,6 +15,9 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
   ReviewDecision,
+  UpdateDesign,
+  needsDesignOnly,
+  makeVisualPlan,
   sampleTarget,
   type ReviewState,
   type ReviewVersion,
@@ -89,6 +92,8 @@ export function reviewRoutes({ app, store }: Context) {
   // 自动启动时核对工程实例，避免同机另一个工作台恰巧占用默认端口，收到用户原片。
   app.get("/api/jingxu", async () => ({
     protocol: 1,
+    // 旧版服务会忽略附带的视觉方案。让新版客户端在发送原片前就能识别。
+    visualPlans: true,
     root: realpathSync(store.root),
   }));
   app.get(path, async (r: any, reply) =>
@@ -104,15 +109,53 @@ export function reviewRoutes({ app, store }: Context) {
     return reply.sendFile(r.params.id + "/reviews/" + v.id + ".mp4");
   });
 
+  // 仅修改设计时不接收新文件，不变更版本编号、原声、体检或任何媒体。校验旧页签和并行 Agent 的写入。
+  app.post(path + "/design", async (r: any) => {
+    const d = directory(r.params.id),
+      s = loadReview(d);
+    const change = UpdateDesign.parse(r.body);
+    checkVersion(s, change.revision);
+    const v = s.versions.at(-1);
+    if (!needsDesignOnly(s) || !v || v.id !== change.versionId)
+      throw Error("当前没有仅修改样片方案的任务");
+    const next = makeVisualPlan({ style: change.style, design: change.design });
+    if (JSON.stringify(v.visualPlan) === JSON.stringify(next))
+      throw Error("方案未变化，请按本轮意见调整");
+    (v.earlierDesigns ??= []).push({
+      plan: v.visualPlan,
+      feedback: v.designNote!,
+      changedAt: Date.now(),
+    });
+    v.visualPlan = next;
+    delete v.designNote;
+    delete v.decision;
+    delete v.decidedAt;
+    s.phase = "review";
+    return saveReview(d, s);
+  });
+
   // 交片只能发生在 Agent 回合。样片、全片和返修各自绑定接到任务时的阶段与修订号。
   app.post(path + "/submit", async (r: any) => {
     const d = directory(r.params.id);
     const s = loadReview(d);
-    const { stage, revision, summary = "", sourceDir = "" } = r.query;
+    const {
+      stage,
+      revision,
+      summary = "",
+      sourceDir = "",
+      style,
+      design,
+    } = r.query;
     if (!/^\d+$/.test(revision)) throw Error("缺少交片任务编号");
     checkVersion(s, Number(revision));
     if (stage !== s.stage || s.phase !== "working")
       throw Error("请等待用户在工作台审核，不能跳步或替换待审版本");
+    if (needsDesignOnly(s))
+      throw Error("本轮只改样片方案，请保留当前粗剪，使用 jingxu design");
+    if (stage !== "rough" && (style !== undefined || design !== undefined))
+      throw Error("样片和全片请遵循用户确认的视觉方向");
+    const visualPlan =
+      stage === "rough" ? makeVisualPlan({ style, design }) : undefined;
     if (
       typeof summary !== "string" ||
       summary.length > 1200 ||
@@ -152,6 +195,7 @@ export function reviewRoutes({ app, store }: Context) {
         submittedAt: Date.now(),
         summary,
         sourceDir,
+        visualPlan,
         digest: await reviewDigest(temp),
         check,
         notes: [],
@@ -210,7 +254,12 @@ export function reviewRoutes({ app, store }: Context) {
       }
     }
     if (s.phase !== "review") throw Error("当前没有待审版本");
-    if (a.action === "note") {
+    if (a.action === "design-note") {
+      if (s.stage !== "rough") throw Error("仅粗剪阶段可提整片风格意见");
+      // 风格属于整片，不给它编造一个时间戳。空文字表示撤销已有的设计意见。
+      if (a.text) v.designNote = a.text;
+      else delete v.designNote;
+    } else if (a.action === "note") {
       if (a.timeSec > v.check.durationSec) throw Error("批注时刻超出此版视频");
       v.notes.push({
         id: randomUUID(),
@@ -223,12 +272,14 @@ export function reviewRoutes({ app, store }: Context) {
       if (!v.notes.some((n) => n.id === a.noteId)) throw Error("批注不存在");
       v.notes = v.notes.filter((n) => n.id !== a.noteId);
     } else if (a.action === "revise") {
-      if (!v.notes.length) throw Error("请先写一条需要修改的意见");
+      if (!v.notes.length && !v.designNote)
+        throw Error("请先写一条需要修改的意见");
       v.decision = "revise";
       v.decidedAt = Date.now();
       s.phase = "working";
     } else {
-      if (v.notes.length) throw Error("仍有修改意见，请先退回修改或撤销意见");
+      if (v.notes.length || v.designNote)
+        throw Error("仍有修改意见，请先退回修改或撤销意见");
       if ((await reviewDigest(mediaPath(d, v))) !== v.digest)
         throw Error("送审文件已变化，无法通过，请退回重交");
       v.decision = "pass";

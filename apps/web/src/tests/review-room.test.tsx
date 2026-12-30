@@ -9,7 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { ReviewRoom } from "../components/ReviewRoom";
-import type { ReviewState } from "@workbench/schema";
+import { makeVisualPlan, type ReviewState } from "@workbench/schema";
 
 afterEach(() => {
   cleanup();
@@ -31,6 +31,13 @@ function setup(stage: "rough" | "full") {
         number: 1,
         stage,
         summary: "",
+        visualPlan:
+          stage === "rough"
+            ? makeVisualPlan({
+                style: "focus",
+                design: "说到翻译时，先给出菜单的位置。",
+              })
+            : undefined,
         sourceDir: "edit",
         digest: "",
         submittedAt: 1,
@@ -58,6 +65,8 @@ function setup(stage: "rough" | "full") {
         state.revision++;
         if (body.action === "note")
           state.versions[0].notes.push({ ...body, id: "a" });
+        if (body.action === "design-note")
+          state.versions[0].designNote = body.text || undefined;
         if (body.action === "revise") {
           state.phase = "working";
           state.versions[0].decision = "revise";
@@ -114,4 +123,44 @@ it("终审后仍需用户再点一次才写入正式文件", async () => {
     ),
   );
   expect(sent.map((x) => x.action)).toEqual(["pass", "export"]);
+});
+
+it("可从风格库添加建议，先填草稿，保存后仍可撤销", async () => {
+  const sent = setup("rough");
+  fireEvent.click(await screen.findByText("提风格意见"));
+  const edit = screen.getByLabelText("整片风格意见") as HTMLTextAreaElement;
+  fireEvent.change(edit, { target: { value: "不要做旧。" } });
+  fireEvent.click(screen.getByText(/样片风格库/));
+  fireEvent.click(screen.getByText("建议参考「纸上推演」"));
+  expect(edit.value).toBe("不要做旧。\n希望参考「纸上推演」。");
+  expect(sent).toHaveLength(0);
+  fireEvent.click(screen.getByText("保存风格意见"));
+  fireEvent.click(await screen.findByText("撤销风格意见"));
+  await screen.findByText("通过，制作 15 秒样片");
+  expect(sent.map((x) => x.text)).toEqual([
+    "不要做旧。\n希望参考「纸上推演」。",
+    "",
+  ]);
+});
+it("样片方案与粗剪一起审，整片风格意见不绑定任何时间码", async () => {
+  const sent = setup("rough");
+  await screen.findByText("界面聚光");
+  screen.getByText("说到翻译时，先给出菜单的位置。");
+  fireEvent.click(screen.getByRole("button", { name: "提风格意见" }));
+  const text = "减少跳字，菜单看清再切走";
+  fireEvent.change(screen.getByLabelText("整片风格意见"), {
+    target: { value: text },
+  });
+  expect(
+    screen.getByText("通过，制作 15 秒样片").hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.click(screen.getByText("保存风格意见"));
+  const revise = await screen.findByText("只改方案，保留粗剪");
+  expect(screen.queryByText("通过，制作 15 秒样片")).toBeNull();
+  fireEvent.click(revise);
+  await screen.findByText("等待更新视觉方案");
+  expect(sent).toEqual([
+    { revision: 3, action: "design-note", versionId: "version1", text },
+    { revision: 4, action: "revise", versionId: "version1" },
+  ]);
 });

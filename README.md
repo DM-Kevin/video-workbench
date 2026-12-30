@@ -2,9 +2,9 @@
 
 **[录完口播后怎么剪](docs/after-recording.md)**　·　[独立导演技能 ZIP](downloads/motion-director.zip)　·　[查看导演指南](skills/motion-director/SKILL.md)
 
-新片从 Agent 对话开始。把口播路径发给 [镜序审片技能](skills/jingxu-review/SKILL.md) 和 [导演技能](skills/motion-director/SKILL.md)，用户只需打开 Agent 返回的同一个链接。粗剪通过后交 15 秒样片，样片通过后交全片。每一轮都能批注、退回、重新审片，终审和正式导出分开确认。
+新片从 Agent 对话开始。把口播路径发给 [镜序审片技能](skills/jingxu-review/SKILL.md) 和 [导演技能](skills/motion-director/SKILL.md)，用户只需打开 Agent 返回的同一个链接。粗剪完成时，Agent 先在对话中用文字说明样片风格和具体画面，再给审片链接。粗剪和视觉方案一起通过后交 15 秒样片，样片通过后交全片。每一轮都能批注、退回、重新审片，终审和正式导出分开确认。
 
-> 我的口播在「/这里换成视频路径.mov」。用 jingxu-review 和 motion-director 先粗剪。交给我审完再做 15 秒样片，样片通过后再做全片，导出由我决定。
+> 我的口播在「/这里换成视频路径.mov」。用 jingxu-review 和 motion-director 先粗剪。交片时先告诉我样片准备怎么设计，再发链接给我审。通过后做 15 秒样片，样片通过后再做全片，导出由我决定。
 
 ## 首次安装
 
@@ -29,9 +29,11 @@ node scripts/install-review-skills.mjs
 
 同机运行时，命令会自动启动工作台并返回本期链接。也可手动双击 `启动镜序.command`，或在根目录运行 `pnpm dev`。默认页面为 http://localhost:5173 ，接口仅监听 127.0.0.1:4310。本地服务能读取指定文件，请勿转发到公网。
 
-- **拿到路径**　`pnpm --silent jingxu prepare "原片.mov"` 创建项目、转写并输出可编辑的保留区间。导演核准删留后用输出的 roughCommand 交回粗剪。只需保守机剪时可用 `pnpm --silent jingxu start "原片.mov"`。原片可含中文名，仓库自身路径仍需纯 ASCII。
+- **拿到路径**　`pnpm --silent jingxu prepare "原片.mov"` 创建项目、转写并输出可编辑的保留区间。导演核准删留后在 roughCommand 后加视觉方案交回粗剪。原片可含中文名，仓库自身路径仍需纯 ASCII。
+- **说清样片风格**　`pnpm --silent jingxu styles` 可查[风格库](skills/motion-director/references/styles.json)。交粗剪时用 `--design "本期原创设想"` 或 `--style 界面聚光`，两者可并用。用 messageForUser 先向用户说明这期的构想，再发链接。只需保守机剪且已确定方向时，可用 `pnpm --silent jingxu start "原片.mov" --style 真人留白`。
+- **只改方案**　status 返回 designCommand 时，按最后一版 designNote 重新提案。执行 `pnpm --silent jingxu design ID REV --design "调整后的完整方案"` 即可保留原视频和时间码。若同时有剪辑意见，则交下一版视频和方案。
 - **跟进审片**　`pnpm --silent jingxu wait ID --seconds 300` 等待工作台的决定。等待已结束，下一轮会话用 `pnpm --silent jingxu status ID` 恢复。只在 working 状态制作本轮。仅保存批注时不能抢先动工。
-- **提交视频**　按 status 给出的阶段与修订号执行 `pnpm --silent jingxu submit ID REV STAGE "审片.mp4" --source "对应工程" --summary "本次改动"`。可以用任意剪辑工具制作有声 MP4。版本体检使用本次实际视频，检查视频时长、可听音轨、峰值、静音和黑场。样片目标为通过的粗剪长度与 15 秒之间的较小值。
+- **提交视频**　按 status 给出的阶段与修订号执行 `pnpm --silent jingxu submit ID REV STAGE "审片.mp4" --source "对应工程" --summary "本次改动"`。仅 rough 阶段需追加上述视觉方案参数。样片和全片按已通过的 visualPlan 制作。可以用任意剪辑工具制作有声 MP4。版本体检使用本次实际视频，检查视频时长、可听音轨、峰值、静音和黑场。样片目标为通过的粗剪长度与 15 秒之间的较小值。
 - **定稿**　审核记录写在 `projects/ID/review.json`，版本、可编辑工程和导出文件分别位于 `reviews/`、`edits/` 和 `exports/`。外部工程按提交路径另行保留。各阶段都要等用户决定，没有启动的 Agent 无法被网页自动唤醒。
 
 完整操作和异常处理见 [jingxu-review](skills/jingxu-review/SKILL.md)。以下兼容功能供手动导入和历史项目使用。

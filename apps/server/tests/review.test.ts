@@ -58,7 +58,12 @@ async function start() {
   const path = "/api/projects/" + id + "/review";
   const status = async (): Promise<ReviewState> =>
     (await app.inject({ url: path })).json();
-  const submit = (stage: string, revision: number, seconds: number) =>
+  const submit = (
+    stage: string,
+    revision: number,
+    seconds: number,
+    plan = stage === "rough" ? "&style=focus" : "",
+  ) =>
     app.inject({
       method: "POST",
       url:
@@ -67,7 +72,8 @@ async function start() {
         stage +
         "&revision=" +
         revision +
-        "&sourceDir=edits/test",
+        "&sourceDir=edits/test" +
+        plan,
       headers: binary,
       payload: fixture(seconds),
     });
@@ -190,4 +196,84 @@ it("只有短片可以用粗剪的实际时长交样，不允许未审核先交�
   await act(await status(), "pass");
   expect((await submit("sample", 2, 15)).statusCode).toBe(400);
   expect((await submit("sample", 2, 1)).statusCode).toBe(200);
+});
+it("粗剪需要风格库或原创方向，单改方案复用原片、保留历史，过期交接不能改动当前设计", async () => {
+  const { id, path, act, status, submit } = await start();
+  expect((await submit("rough", 0, 17, "")).statusCode).toBe(400);
+  expect((await submit("rough", 0, 17, "&style=ghost")).statusCode).toBe(400);
+  const text = "讲到翻译时，把真实菜单放大半屏，点完留一拍。";
+  await submit(
+    "rough",
+    0,
+    17,
+    "&" + new URLSearchParams({ style: "界面聚光", design: text }),
+  );
+  const original = await status(),
+    v = original.versions[0];
+  expect(v.visualPlan).toMatchObject({
+    styleId: "focus",
+    name: "界面聚光",
+    detail: text,
+  });
+  expect(v.visualPlan?.colors?.length).toBe(3);
+  const feedback = "想换暖色，真人多一点";
+  await act(original, "design-note", { text: feedback });
+  expect((await act(await status(), "pass")).statusCode).toBe(400);
+  await act(await status(), "revise");
+  const pending = await status();
+  expect(pending.versions[0].designNote).toBe(feedback);
+  expect((await submit("rough", pending.revision, 17)).statusCode).toBe(400);
+  const change = (revision: number, input: object) =>
+    app.inject({
+      method: "POST",
+      url: path + "/design",
+      payload: { versionId: v.id, revision, ...input },
+    });
+  expect(
+    (await change(original.revision, { style: "portrait" })).statusCode,
+  ).toBe(412);
+  expect(
+    (await change(pending.revision, { style: "focus", design: text }))
+      .statusCode,
+  ).toBe(400);
+  const design = "保留暖白真人画面，说到按钮才切入小窗，一笔圈出入口。";
+  expect((await change(pending.revision, { design })).statusCode).toBe(200);
+  const revised = await status();
+  expect(revised.phase).toBe("review");
+  expect(revised.versions).toHaveLength(1);
+  expect(revised.versions[0]).toMatchObject({
+    id: v.id,
+    digest: v.digest,
+    number: 1,
+    visualPlan: { name: "本期原创", text: design },
+    earlierDesigns: [{ plan: v.visualPlan, feedback }],
+  });
+  expect(revised.versions[0].designNote).toBeUndefined();
+  expect(readdirSync(join(root, id, "reviews"))).toEqual([v.id + ".mp4"]);
+  await act(revised, "pass");
+  expect((await status()).stage).toBe("sample");
+  expect(
+    (await submit("sample", (await status()).revision, 15, "&style=paper"))
+      .statusCode,
+  ).toBe(400);
+});
+it("同一轮既改剪辑又改风格时，新版独立存档，旧版意见不会自动带进新版", async () => {
+  const { act, status, submit } = await start();
+  await submit(
+    "rough",
+    0,
+    17,
+    "&design=" + encodeURIComponent("用两种字重区分两人说的话。"),
+  );
+  await act(await status(), "design-note", { text: "去掉跳字" });
+  await act(await status(), "note", { timeSec: 1.1, text: "停半秒" });
+  await act(await status(), "revise");
+  const pending = await status();
+  expect(
+    (await submit("rough", pending.revision, 17, "&style=split")).statusCode,
+  ).toBe(200);
+  const revised = await status();
+  expect(revised.versions[0].designNote).toBe("去掉跳字");
+  expect(revised.versions[1].designNote).toBeUndefined();
+  expect(revised.versions[1].visualPlan?.styleId).toBe("split");
 });

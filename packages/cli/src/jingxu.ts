@@ -17,6 +17,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import {
   type ReviewState,
+  type PlanInput,
+  currentPlan,
+  needsDesignOnly,
+  visualSummary,
+  makeVisualPlan,
+  styleLibrary,
   sampleTarget,
   stageNames,
   phaseNames,
@@ -38,10 +44,12 @@ const root = resolve(import.meta.dirname, "../../.."),
 const api = "http://127.0.0.1:4310",
   ui = "http://localhost:5173";
 const usage = [
-  "pnpm jingxu start 原片 [--script 稿件.txt] [--brief 需求] [--engine tinyasr|whisper|none]",
-  "pnpm jingxu prepare 原片 [同上]  仅建项目并生成可编辑粗剪方案，适合导演先判断删留",
+  "pnpm jingxu styles  列出风格参考。每次交粗剪用 --design 描述自拟样片，或用 --style 名称，可同时给出本期细节",
+  "pnpm jingxu design 项目编号 修订号 --design 本轮视觉方案  只在用户要求单改风格时使用",
+  "pnpm jingxu start 原片 (--design 方案 或 --style 名称) [--script 稿件.txt] [--brief 需求] [--engine tinyasr|whisper|none]",
+  "pnpm jingxu prepare 原片 [--script 稿件.txt] [--brief 需求] [--engine tinyasr|whisper|none]  仅建项目并生成可编辑粗剪方案，适合导演先判断删留",
   "pnpm jingxu plan 项目编号 [--engine whisper]  转写失败后原地重试",
-  "pnpm jingxu rough 项目编号 修订号 保留段.json [--summary 说明]",
+  "pnpm jingxu rough 项目编号 修订号 保留段.json (--design 方案 或 --style 名称) [--summary 说明]",
   "pnpm jingxu status 项目编号  |  pnpm jingxu wait 项目编号 [--seconds 300]",
   "pnpm jingxu submit 项目编号 修订号 rough|sample|full 审片.mp4 --source 可编辑工程 [--summary 说明]",
   "pnpm jingxu list  |  pnpm jingxu serve",
@@ -58,7 +66,12 @@ async function connected(url: string) {
     return false;
   }
   const data = await reply.json().catch(() => null);
-  if (!reply.ok || data?.protocol !== 1 || data.root !== realpathSync(projects))
+  if (
+    !reply.ok ||
+    data?.protocol !== 1 ||
+    data.visualPlans !== true ||
+    data.root !== realpathSync(projects)
+  )
     throw Error(
       "本机端口已被旧版本或另一份工作台占用，请先检查并关闭旧服务。没有发送素材。",
     );
@@ -118,15 +131,18 @@ function working(s: ReviewState, rev: string, stage: string) {
 async function describe(s: ReviewState) {
   const d = directory(s.projectId),
     last = s.versions.at(-1);
-  const todo =
-    s.phase !== "working"
+  const proposal = currentPlan(s),
+    redesign = needsDesignOnly(s);
+  const todo = redesign
+    ? "只重写样片文字方案，不重新剪片。先向用户说明哪些地方改变，仍需等审。"
+    : s.phase !== "working"
       ? phaseNames[s.phase] + "，停在这里，不能代替用户操作"
       : last?.decision === "revise"
         ? "只修改本阶段退回版，逐条回应批注，保留其余部分"
         : s.stage === "rough"
-          ? "先听原片，完成粗剪，交回审片"
+          ? "先听原片，交回粗剪及样片视觉方案。先用文字告诉用户准备怎么做，再给审片链接。"
           : s.stage === "sample"
-            ? "基于已通过粗剪，制作一段带原声的代表性样片"
+            ? "遵循确认的 visualPlan，基于通过的粗剪制作一段带原声的代表性样片"
             : "沿用已通过的粗剪和样片方向制作全片，交回终审";
   const assets = await request("/" + s.projectId + "/assets");
   return {
@@ -136,6 +152,27 @@ async function describe(s: ReviewState) {
     phase: s.phase,
     revision: s.revision,
     task: todo,
+    visualPlan: proposal,
+    // 以同一份文字作为对话和工作台的事实来源，接手的 Agent 也能读到原方案与整片意见。
+    messageForUser:
+      s.stage === "rough" && s.phase === "review" && proposal
+        ? visualSummary(proposal) +
+          "\n请一起检查粗剪和样片方向。审片链接 " +
+          ui +
+          "/?review=" +
+          s.projectId
+        : undefined,
+    designCommand: redesign
+      ? "pnpm jingxu design " + s.projectId + " " + s.revision
+      : undefined,
+    designHint:
+      s.stage === "rough" && s.phase === "working"
+        ? "在命令后加 --design 写给用户看的本期样片设想，或加 --style 指定风格库名称。提交后先向用户说清 messageForUser 中的方向，再等审片。"
+        : undefined,
+    styleOptions:
+      s.stage === "rough" && s.phase === "working"
+        ? styleLibrary.map((x) => ({ name: x.name, id: x.id, use: x.use }))
+        : undefined,
     brief: s.brief,
     dir: d,
     raw: join(d, "raw.mp4"),
@@ -158,12 +195,15 @@ async function describe(s: ReviewState) {
       file: join(d, "reviews", v.id + ".mp4"),
       source: v.sourceDir,
       summary: v.summary,
+      visualPlan: v.visualPlan,
+      designNote: v.designNote,
+      earlierDesigns: v.earlierDesigns,
       decision: v.decision,
       notes: v.notes,
       check: v.check,
     })),
     submit:
-      s.phase === "working"
+      s.phase === "working" && !redesign
         ? "pnpm jingxu submit " +
           s.projectId +
           " " +
@@ -181,6 +221,7 @@ async function submit(
   path: string,
   source: string,
   summary: string,
+  planInput: PlanInput = {},
 ) {
   const video = realpathSync(resolve(path)),
     edit = realpathSync(resolve(source));
@@ -194,6 +235,8 @@ async function submit(
     stage: s.stage,
     revision: String(s.revision),
     sourceDir: edit,
+    ...(planInput.style ? { style: planInput.style } : {}),
+    ...(planInput.design ? { design: planInput.design } : {}),
     summary,
   });
   return (await request(
@@ -241,7 +284,12 @@ async function plan(s: ReviewState, engine: string, script?: string) {
   return join(work, "keep.json");
 }
 
-async function rough(s: ReviewState, path: string, summary?: string) {
+async function rough(
+  s: ReviewState,
+  path: string,
+  planInput: PlanInput,
+  summary?: string,
+) {
   const d = directory(s.projectId),
     raw = join(d, "raw.mp4");
   const keep: Keep[] = read(resolve(path));
@@ -289,7 +337,7 @@ async function rough(s: ReviewState, path: string, summary?: string) {
       " 段 · 剪去 " +
       reduced.toFixed(1) +
       " 秒";
-  return submit(s, result.cutVideoPath, edit, message);
+  return submit(s, result.cutVideoPath, edit, message, planInput);
 }
 
 async function main() {
@@ -303,6 +351,8 @@ async function main() {
       brief: { type: "string" },
       script: { type: "string" },
       summary: { type: "string" },
+      design: { type: "string" },
+      style: { type: "string" },
       source: { type: "string" },
       seconds: { type: "string" },
       help: { type: "boolean" },
@@ -312,8 +362,10 @@ async function main() {
     console.log(usage);
     return;
   }
+  if (cmd === "styles") return styleLibrary;
   if (
     ![
+      "design",
       "start",
       "prepare",
       "plan",
@@ -328,6 +380,15 @@ async function main() {
     throw Error(usage);
   if (!["tinyasr", "whisper", "none"].includes(values.engine))
     throw Error("未知转写方式");
+  const input = { style: values.style, design: values.design };
+  // 在导入原片或耗时转码之前检查交片参数，漏写方案时不产生半成品项目。
+  if (
+    ["start", "rough", "design"].includes(cmd) ||
+    (cmd === "submit" && stage === "rough")
+  )
+    makeVisualPlan(input);
+  else if (input.design !== undefined || input.style !== undefined)
+    throw Error("仅在提交粗剪或单改方案时传 --design 或 --style");
   await ensureServer();
   if (cmd === "serve") return { url: ui };
   if (cmd === "list")
@@ -357,7 +418,8 @@ async function main() {
     }
     const s = await state(id);
     const keep = await plan(s, values.engine, script);
-    if (cmd === "start") return describe(await rough(s, keep, values.summary));
+    if (cmd === "start")
+      return describe(await rough(s, keep, input, values.summary));
     return {
       ...(await describe(s)),
       keep,
@@ -380,12 +442,23 @@ async function main() {
       await sleep(1800);
       s = await state(arg);
     }
+  } else if (cmd === "design" && rev) {
+    working(s, rev, "rough");
+    if (!needsDesignOnly(s))
+      throw Error("请先核对最新审片任务，当前不需要单独改风格");
+    s = await request(reviewPath(arg) + "/design", {
+      revision: s.revision,
+      versionId: s.versions.at(-1)!.id,
+      ...input,
+    });
   } else if (cmd === "rough" && stage) {
     working(s, rev, "rough");
-    s = await rough(s, stage, values.summary);
+    if (needsDesignOnly(s))
+      throw Error("请用 jingxu design 更新方案，保留原粗剪");
+    s = await rough(s, stage, input, values.summary);
   } else if (cmd === "submit" && file && values.source) {
     working(s, rev, stage);
-    s = await submit(s, file, values.source, values.summary ?? "");
+    s = await submit(s, file, values.source, values.summary ?? "", input);
   } else if (cmd !== "status") throw Error(usage);
   return describe(s);
 }

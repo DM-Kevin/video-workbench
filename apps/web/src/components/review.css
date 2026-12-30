@@ -658,3 +658,116 @@
     max-height: none;
   }
 }
+
+/* 颜色条只作参考。保留原片播放器的实际色彩，不能在粗剪阶段给视频套滤镜模拟样片。 */
+.jr-palette {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+}
+.jr-palette i {
+  width: 18px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid #ffffff26;
+}
+.jr-design {
+  border: 1px solid #295251;
+  background: linear-gradient(135deg, #10292d, #122230);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.jr-design h2,
+.jr-design > summary {
+  font-size: 14px;
+  color: var(--jr-mint);
+  font-weight: 600;
+}
+.jr-design .jr-design-name {
+  margin-top: 12px;
+}
+.jr-design strong {
+  font-size: 17px;
+  letter-spacing: 0.03em;
+}
+.jr-design p,
+.jr-style-item p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  color: #c5d6df;
+  line-height: 1.72;
+}
+.jr-design .jr-design-scene,
+.jr-design-history,
+.jr-feedback {
+  border-top: 1px solid #35505b;
+  margin-top: 10px;
+  padding-top: 9px;
+}
+.jr-design-history summary {
+  font-size: 12px;
+  color: #a5c3cf;
+}
+.jr-feedback small {
+  color: var(--jr-gold);
+}
+.jr-design-tools,
+.jr-design-edit {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.jr-design-tools button,
+.jr-design-edit button {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.jr-design-tools button {
+  color: var(--jr-mint);
+  border-color: #35605f;
+  background: #152f33;
+}
+.jr-design-edit textarea {
+  width: 100%;
+  font-size: 14px;
+  background: #0d1721;
+  resize: vertical;
+}
+.jr-design-edit .jr-line {
+  width: 100%;
+}
+.jr-inline-shelf {
+  width: 100%;
+  color: var(--jr-mint);
+  font-size: 13px;
+}
+.jr-inline-shelf > div {
+  margin: 10px 0;
+  max-height: 245px;
+  overflow-y: auto;
+}
+.jr-inline-shelf .jr-style-item button {
+  margin-top: 9px;
+  color: var(--jr-mint);
+}
+.jr-shelf > div {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 278px), 1fr));
+}
+.jr .jr-style-item {
+  background: #101a28;
+  border: 1px solid var(--jr-line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.jr-style-item .jr-line {
+  margin-bottom: 5px;
+}
+.jr-style-item p {
+  margin: 7px 0 0;
+}

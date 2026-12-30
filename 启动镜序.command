@@ -24,13 +24,13 @@ if /usr/sbin/lsof -nP -iTCP:4310 -iTCP:5173 -sTCP:LISTEN >/dev/null 2>&1; then
     import {realpathSync} from "node:fs";
     const r=await fetch("http://localhost:5173/api/jingxu",{signal:AbortSignal.timeout(3000),redirect:"error"});
     const data=await r.json();
-    if(!r.ok || data.protocol!==1 || data.root!==realpathSync("projects"))process.exit(1);
+    if(!r.ok || data.protocol!==1 || data.visualPlans!==true || data.root!==realpathSync("projects"))process.exit(1);
   ' 2>/dev/null; then
     print "镜序已在运行 $url"
     if [[ "${WORKBENCH_NO_OPEN:-0}" != 1 ]]; then /usr/bin/open "$url"; fi
     exit 0
   fi
-  print -u2 "端口 4310 或 5173 已占用。若已启动镜序，请回到原来的页面。否则请先检查占用端口的程序。"
+  print -u2 "端口 4310 或 5173 已占用。请检查占用端口的程序。若是旧版镜序，请关闭旧服务并重新启动。"
   exit 1
 fi
 print "镜序启动后请保留这个窗口。浏览器地址为 $url ，使用完按 Control+C 停止。"

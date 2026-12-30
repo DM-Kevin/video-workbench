@@ -1,6 +1,9 @@
+import { StyleShelf, VisualProposal } from "./VisualProposal";
 import React, { useEffect, useRef, useState } from "react";
 import {
   reviewStages,
+  currentPlan,
+  needsDesignOnly,
   stageNames,
   phaseNames,
   type ReviewState,
@@ -17,7 +20,7 @@ const label = (v: ReviewVersion) => stageNames[v.stage] + " V" + v.number;
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 const first =
-  "请用镜序（jingxu-review）和 motion-director 剪这条口播。原片在「把这里换成视频路径」。先听原声，完成粗剪后发我审片链接。每次等我在工作台通过再做下一步，最后由我决定是否导出。";
+  "请用镜序（jingxu-review）和 motion-director 剪这条口播。原片在「把这里换成视频路径」。先听原声，粗剪完成时先用文字讲讲样片准备怎么设计，再发我审片链接。每次等我在工作台通过再做下一步，最后由我决定是否导出。";
 type ProjectItem = {
   projectId: string;
   title: string;
@@ -68,15 +71,20 @@ export function ReviewHome({
       <div className="jr-home-head">
         <small>镜序　/　审片工作台</small>
         <h1>把口播交给 Agent</h1>
-        <p>发一次原片路径。每次交片后，打开同一个链接看片、标注意见。</p>
+        <p>
+          发一次原片路径。先听 Agent
+          讲样片怎么设计，再打开同一个链接看片、标注意见。
+        </p>
       </div>
       <div className="jr-steps">
-        {["粗剪", "15 秒样片", "全片终审", "手动导出"].map((name, i) => (
-          <span key={name}>
-            <b>0{i + 1}</b>
-            {name}
-          </span>
-        ))}
+        {["粗剪与视觉方案", "15 秒样片", "全片终审", "手动导出"].map(
+          (name, i) => (
+            <span key={name}>
+              <b>0{i + 1}</b>
+              {name}
+            </span>
+          ),
+        )}
       </div>
       {projects.length > 0 && (
         <div className="jr-inbox">
@@ -100,6 +108,7 @@ export function ReviewHome({
         </div>
         <p>{first}</p>
       </div>
+      <StyleShelf />
       <details className="jr-more">
         <summary>手动导入与旧版工具</summary>
         {children}
@@ -177,6 +186,11 @@ export function ReviewRoom({ id }: { id: string }) {
   const [picked, select] = useState(""),
     [time, setTime] = useState(0),
     [draft, write] = useState("");
+  const [designDraft, writeDesign] = useState<{
+    id: string;
+    revision: number;
+    text: string;
+  }>();
   const [box, setBox] = useState<Region>(),
     [drawing, draw] = useState(false),
     [previewBox, display] = useState<Region>();
@@ -245,9 +259,13 @@ export function ReviewRoom({ id }: { id: string }) {
   }
   function switchTo(id: string) {
     if (id === picked) return;
-    if (draft.trim() && !confirm("当前批注还没保存，放弃这段草稿并切换？"))
+    if (
+      (draft.trim() || designDraft?.text.trim()) &&
+      !confirm("当前批注还没保存，放弃这段草稿并切换？")
+    )
       return;
     write("");
+    writeDesign(undefined);
     restore.current = current.current;
     select(id);
   }
@@ -265,6 +283,7 @@ export function ReviewRoom({ id }: { id: string }) {
       accept(next);
       select("");
       write("");
+      writeDesign(undefined);
       setBox(undefined);
       draw(false);
       display(undefined);
@@ -289,13 +308,19 @@ export function ReviewRoom({ id }: { id: string }) {
   const reviewName = stageNames[data.stage],
     check = version?.check;
   const notes = version?.notes ?? [],
-    blocked = busy || !!draft.trim() || drawing || !!box;
+    editingDesign =
+      !!designDraft &&
+      designDraft.id === version?.id &&
+      designDraft.revision === data.revision,
+    blocked = busy || !!draft.trim() || drawing || !!box || !!designDraft,
+    feedbackCount = notes.length + Number(!!version?.designNote);
+  const onlyStyle = !!version?.designNote && !notes.length;
   const resume =
     "请用镜序审片技能继续项目 " +
     id +
     "。先在镜序根目录运行 pnpm --silent jingxu status " +
     id +
-    "，读取本轮阶段、版本、全部批注和已通过的工程。按任务操作，交回新版本后等我审核。";
+    "，读取本轮阶段、视觉方案、全部批注和已通过的工程。若有 designCommand，只更新文字方案，保留原粗剪。交回后等我审核。";
   const prev =
     last && recent
       ? data.versions
@@ -356,7 +381,7 @@ export function ReviewRoom({ id }: { id: string }) {
                     : v.decision === "revise"
                       ? "已退回"
                       : "待审核"}
-                  　·　{v.notes.length} 条批注
+                  　·　{v.notes.length + Number(!!v.designNote)} 条批注
                 </small>
               </button>
             ))}
@@ -490,6 +515,7 @@ export function ReviewRoom({ id }: { id: string }) {
                 </div>
                 {canEdit && (
                   <button
+                    disabled={!!designDraft}
                     className={drawing ? "marked" : ""}
                     onClick={() => {
                       pause();
@@ -533,6 +559,35 @@ export function ReviewRoom({ id }: { id: string }) {
         </div>
         <div className="jr-notes">
           <div className="jr-scroll">
+            {version && (
+              <VisualProposal
+                key={version.id}
+                version={version}
+                plan={
+                  version.stage === "rough"
+                    ? version.visualPlan
+                    : currentPlan(data)
+                }
+                editable={canEdit && version.stage === "rough"}
+                blocked={blocked}
+                draft={editingDesign ? designDraft?.text : undefined}
+                change={(text) => {
+                  pause();
+                  writeDesign(
+                    text === undefined
+                      ? undefined
+                      : { id: version.id, revision: data.revision, text },
+                  );
+                }}
+                save={(text) => act("design-note", { text })}
+              />
+            )}
+            {designDraft && !editingDesign && !busy && (
+              <p>
+                记录已更新，请核对旧的风格草稿后再提交。{designDraft.text}
+                <button onClick={() => writeDesign(undefined)}>关闭草稿</button>
+              </p>
+            )}
             <div className="jr-line">
               <h2>审片批注</h2>
               <small>{notes.length} 条</small>
@@ -540,7 +595,7 @@ export function ReviewRoom({ id }: { id: string }) {
             {version?.summary && (
               <p className="jr-summary">{version.summary}</p>
             )}
-            {canEdit && (
+            {canEdit && !designDraft && (
               <div className="jr-editor">
                 <div className="jr-line">
                   <time>{stamp(time)}</time>
@@ -601,9 +656,13 @@ export function ReviewRoom({ id }: { id: string }) {
                 <div>{n.text}</div>
               </div>
             ))}
-            {prev && prev.notes.length > 0 && (
+            {prev && (prev.notes.length > 0 || !!prev.designNote) && (
               <details className="jr-old">
-                <summary>上一版修改意见 · {prev.notes.length} 条</summary>
+                <summary>
+                  上一版修改意见 ·{" "}
+                  {prev.notes.length + Number(!!prev.designNote)} 条
+                </summary>
+                {prev.designNote && <p>风格　{prev.designNote}</p>}
                 {prev.notes.map((n) => (
                   <p key={n.id}>
                     {stamp(n.timeSec)}　{n.text}
@@ -617,9 +676,11 @@ export function ReviewRoom({ id }: { id: string }) {
             {phase === "working" ? (
               <>
                 <h3>
-                  {recent?.decision === "revise"
-                    ? "等待" + reviewName + "返修"
-                    : "等待 Agent 交付 " + reviewName}
+                  {needsDesignOnly(data)
+                    ? "等待更新视觉方案"
+                    : recent?.decision === "revise"
+                      ? "等待" + reviewName + "返修"
+                      : "等待 Agent 交付 " + reviewName}
                 </h3>
                 <p>
                   任务已保存。若 Agent
@@ -634,19 +695,27 @@ export function ReviewRoom({ id }: { id: string }) {
             ) : phase === "review" ? (
               <>
                 <p>
-                  {blocked
-                    ? "请先保存批注或清空草稿。"
-                    : notes.length
-                      ? "已保存的意见会一起交给 Agent，同阶段重审。"
-                      : "通过后才会开放下一步。"}
+                  {editingDesign
+                    ? "请先保存或取消风格意见。"
+                    : blocked
+                      ? "请先保存批注或清空草稿。"
+                      : onlyStyle
+                        ? "仅更新视觉方案，保留当前粗剪和时间码。"
+                        : feedbackCount
+                          ? "已保存的意见会一起交给 Agent，同阶段重审。"
+                          : data.stage === "rough" && version?.visualPlan
+                            ? "通过即确认粗剪和样片方向。"
+                            : "通过后才会开放下一步。"}
                 </p>
-                {notes.length ? (
+                {feedbackCount ? (
                   <button
                     className="jr-return"
                     disabled={blocked}
                     onClick={() => act("revise")}
                   >
-                    退回修改 · {notes.length} 条
+                    {onlyStyle
+                      ? "只改方案，保留粗剪"
+                      : "退回修改 · " + feedbackCount + " 条"}
                   </button>
                 ) : (
                   <button

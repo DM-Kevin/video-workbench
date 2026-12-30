@@ -43,6 +43,7 @@ def pack(target):
     # 只收录源代码、参考文档、界面描述与声明中的许可短音，不携带缓存、示例工程或用户素材。
     files = [source / 'SKILL.md', source / 'agents/openai.yaml', source / 'assets/sounds/manifest.json']
     files += list((source/'references').glob('*.md'))
+    files.append(source/'references/styles.json')
     for directory in ('tests', 'scripts'):
         files += [p for p in (source/directory).iterdir() if p.suffix in ('.py', '.mjs')]
     files += [source/'assets/sounds'/hit['assetPath'] for hit in json.loads(files[2].read_text(encoding='utf-8'))['sfx']]

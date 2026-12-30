@@ -7,3 +7,4 @@ export * from "./course";
 export * from "./hits";
 export * from "./director";
 export * from "./review";
+export * from "./visual-plan";

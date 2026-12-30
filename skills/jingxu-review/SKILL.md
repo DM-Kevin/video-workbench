@@ -1,11 +1,11 @@
 ---
 name: jingxu-review
-description: 用户给本机口播视频路径，让 Agent 直接粗剪、交 15 秒样片、交全片审查或按审片批注返修时使用。镜序分阶段审片，配合 motion-director。支持“我来检查”“继续剪上一版”“我批注好了”“先给我审粗剪”等请求。Use for local agent-led cuts and human review in Jingxu.
+description: 用户给本机口播视频路径，让 Agent 直接粗剪、提样片视觉方案、调整风格、交 15 秒样片、交全片审查或按审片批注返修时使用。镜序分阶段审片，配合 motion-director。支持“我来检查”“继续剪上一版”“我批注好了”“先给我审粗剪”等请求。Use for local agent-led cuts and human review in Jingxu.
 ---
 
 # 你剪片，用户在镜序审片
 
-使用同目录相邻的 `motion-director/SKILL.md` 做导演判断。保留口播意思、证据与授权边界。具体画面、叙事、声音与实现工具由你选择。每轮交付可播放的有声 MP4 与可继续编辑的工程。不要让用户自己建项目、转写、导入你的版本或转述批注。
+使用同目录相邻的 `motion-director/SKILL.md` 做导演判断。保留口播意思、证据与授权边界。具体画面、叙事、声音与实现工具由你选择。每轮视频交付都要有可播放的有声 MP4 与可继续编辑的工程。只改设计时沿用已交的粗剪。不要让用户自己建项目、转写、导入你的版本或转述批注。
 
 ## 找到工作台
 
@@ -15,8 +15,9 @@ description: 用户给本机口播视频路径，让 Agent 直接粗剪、交 15
 
 1. 只使用用户指定的原片及附属素材。直接运行 `pnpm --silent jingxu prepare "/本机/原片.mp4"`，可加 `--script "/完整路径/原稿.txt"`、`--brief "这期要讲清的事"`。默认 TinyASR。记录 projectId、revision 和 reviewUrl。若已得到编号却转写失败，用 `pnpm --silent jingxu plan ID --engine whisper` 在原项目重试。已有可靠人工时间表时可选 `--engine none`。不要无故重复导入。
 2. 听原声并查看转写，读取输出的 keep 文件及同目录 candidates.json。时间为原片秒数。自动结果仅为保守建议。判断重录哪一遍更完整，保留否定词、数字、解释与有意停顿，去掉明显的口误、废段和过长空白。对拿不准的片段先留着，写进本版说明。调整本轮 keep.json 的 `id / srcStartSec / srcEndSec`，保持有序且不重叠。不得覆盖旧版工程。
-3. 运行 `pnpm --silent jingxu rough ID REV "/本轮/keep.json" --summary "剪了哪里，建议复听哪里"`。也可用自己的工具粗剪后按下方 submit 交付。若用户只要求直接出保守机剪版，可用 `pnpm --silent jingxu start "/本机/原片.mp4"` 一步完成。
-4. 发给用户实际的 **reviewUrl** 和简短复听建议。还没听过的内容要明说。先停在粗剪，不能顺手把样片或全片一起做了。
+3. **一边做粗剪，一边设计 15 秒样片。** 确定哪一句最值得让观众看懂、能用哪些真实素材。可用 `pnpm --silent jingxu styles` 查风格库，从中选一个起点，也可完全自拟。自己做判断，用户不用先挑模板。
+4. 在 `roughCommand` 后加 `--design "写给用户看的本期设想"` 或 `--style 风格名`。选库时建议再加 `--design` 写本期落地细节。若大幅改动库的配色或动作，直接自拟，避免同时给出互相冲突的设想。例如 `pnpm --silent jingxu rough ID REV "/本轮/keep.json" --style focus --design "第一次打开网页的人容易找不到翻译。念到翻译时，细框沿光标落在菜单项上，点完停一拍看结果。" --summary "删掉重复开头，请复听第二处接句"`。也可用自己的工具按下方 submit 交片。只需直接出保守机剪版时，先看原片，再用 `pnpm --silent jingxu start "/本机/原片.mp4" --design "本期设想"`。
+5. **交粗剪时，先在对话里用两三句话说清样片的视觉风格，再发实际的审片链接和复听建议。** 以返回的 `messageForUser` 和 `visualPlan` 为准。点明风格名或原创方向、为什么适合这期，举一句原话说明画面主次、文字配色、动作与停顿。别只发链接、形容词或原始 JSON。尚未核听、尚缺录屏的部分如实说明。提醒用户在同一轮审粗剪和方向，先停下，等通过再做样片。
 
 ## 等待与接续
 
@@ -26,8 +27,9 @@ description: 用户给本机口播视频路径，让 Agent 直接粗剪、交 15
 
 - `review` 等待本人检查。即使已保存批注也不能抢先重交。提醒用户点通过或退回。
 - `approved` 或 `exported` 停下，导出决定始终留给用户。不要代点审核、修改审核记录、调用审核接口、替用户导出或对外发布。
-- `working` 才能交片。如果最后一版 decision 为 revise，按这版 notes 逐条修改本阶段，其他部分保持。timeSec 属于该版成片，box 以画面左上为原点、宽高归一。粗剪用 segments.json 映射回原片，从旧工程另存新方案。样片、全片用对应 source 内的工程，勿误用旧版的批注。
-- `working / sample` 以通过的粗剪为基准。粗剪工程的 words.json 是已重排词表。选能判断整体剪法的代表段落，做 targetSeconds 秒有声样片，通常 15 秒。说明起点、如何配合口播和想让用户判断的地方。保留工程、素材关系和渲染命令。
+- `working` 且返回 `designCommand` 时，只改视觉方案。读最后一版 `designNote`，在 `designCommand` 后加新 `--design` 或 `--style` 交回，例如 `pnpm --silent jingxu design ID REV --design "保留真人原色，只在讲到入口时切进录屏，字幕不跳动。"`。原粗剪、时间码和工程保持不变。先用文字告诉用户改了哪里，再发同一链接等审。
+- 其他 `working` 才能交片。如果最后一版 decision 为 revise，按这版 notes 和 designNote 逐条修改本阶段。粗剪返修仍要附完整方案，未要求改风格时沿用原方向。其他部分保持。timeSec 属于该版成片，box 以画面左上为原点、宽高归一。粗剪用 segments.json 映射回原片，从旧工程另存新方案。样片、全片用对应 source 内的工程，勿误用旧版的批注。
+- `working / sample` 按已确认的 `visualPlan` 和通过的粗剪制作。没有历史方案时不虚构用户选择。粗剪工程的 words.json 是已重排词表。选能判断整体剪法的代表段落，做 targetSeconds 秒有声样片，通常 15 秒。说明起点、如何配合口播和想让用户判断的地方。保留工程、素材关系和渲染命令。
 - `working / full` 以通过的粗剪与样片为依据，把确认的表达方式拓展到整片。完整听看，复核字幕、声画同步、信息和可疑时段。交给用户做终审。
 
 ## 交片
@@ -38,4 +40,4 @@ description: 用户给本机口播视频路径，让 Agent 直接粗剪、交 15
 pnpm --silent jingxu submit ID REV STAGE "/本版/审片.mp4" --source "/本版/可编辑工程" --summary "本轮修改、复核结果和待确认事项"
 ```
 
-交回同一 reviewUrl，指出值得复看的位置，重复等待流程。若服务提示版本过期，重新读 status 核对任务，不能只改编号强交旧片。没有本机访问权或缺少源工程时说明缺口，保留已完成部分。
+仅 STAGE 为 rough 时还要追加 `--design` 或 `--style`，按「新片」第 5 步先用文字说明方案。样片和全片沿用确认的方向。交回同一 reviewUrl，指出值得复看的位置，重复等待流程。若服务提示版本过期，重新读 status 核对任务，不能只改编号强交旧片。没有本机访问权或缺少源工程时说明缺口，保留已完成部分。

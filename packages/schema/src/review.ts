@@ -1,3 +1,4 @@
+import { planFields, type VisualPlan } from "./visual-plan";
 import { z } from "zod";
 
 // 这份协议只描述人和 Agent 怎样交片、验收与返修。不把导演的画面、节奏或技术选型写进时间线。
@@ -40,6 +41,10 @@ export type ReviewVersion = {
   digest: string;
   check: ReviewCheck;
   notes: ReviewNote[];
+  // 仅粗剪保存方案。旧项目不补写从未向用户展示过的风格。
+  visualPlan?: VisualPlan;
+  designNote?: string;
+  earlierDesigns?: { plan?: VisualPlan; feedback: string; changedAt: number }[];
   decision?: "revise" | "pass";
   decidedAt?: number;
 };
@@ -67,6 +72,13 @@ export const ReviewDecision = z.discriminatedUnion("action", [
       noteId: z.string().uuid(),
     })
     .strict(),
+  z
+    .object({
+      ...token,
+      action: z.literal("design-note"),
+      text: z.string().trim().max(1200),
+    })
+    .strict(),
   z.object({ ...token, action: z.literal("revise") }).strict(),
   z.object({ ...token, action: z.literal("pass") }).strict(),
   z.object({ ...token, action: z.literal("reopen") }).strict(),
@@ -80,4 +92,23 @@ export function sampleTarget(s: ReviewState) {
     s.versions.find((v) => v.stage === "rough" && v.decision === "pass")?.check
       .durationSec ?? 15,
   );
+}
+
+// 纯风格意见不改变视频和时间码。沿用原粗剪，更新方案后仍在同一页待审。
+export const UpdateDesign = z.object({ ...token, ...planFields }).strict();
+export function needsDesignOnly(s: ReviewState) {
+  const v = s.versions.at(-1);
+  return (
+    s.stage === "rough" &&
+    s.phase === "working" &&
+    v?.decision === "revise" &&
+    !!v.designNote &&
+    !v.notes.length
+  );
+}
+export function currentPlan(s: ReviewState) {
+  return s.versions
+    .slice()
+    .reverse()
+    .find((v) => v.stage === "rough")?.visualPlan;
 }
