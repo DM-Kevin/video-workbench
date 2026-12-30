@@ -24,7 +24,7 @@ if /usr/sbin/lsof -nP -iTCP:4310 -iTCP:5173 -sTCP:LISTEN >/dev/null 2>&1; then
     import {realpathSync} from "node:fs";
     const r=await fetch("http://localhost:5173/api/jingxu",{signal:AbortSignal.timeout(3000),redirect:"error"});
     const data=await r.json();
-    if(!r.ok || data.protocol!==1 || data.visualPlans!==true || data.styleCards!==true || data.root!==realpathSync("projects"))process.exit(1);
+    if(!r.ok || data.protocol!==1 || data.visualPlans!==true || data.styleCards!==true || data.reviewPreviews!==true || data.filmLayers!==true || data.root!==realpathSync("projects"))process.exit(1);
   ' 2>/dev/null; then
     print "镜序已在运行 $url"
     if [[ "${WORKBENCH_NO_OPEN:-0}" != 1 ]]; then /usr/bin/open "$url"; fi

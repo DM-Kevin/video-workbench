@@ -1,14 +1,14 @@
 @import "tailwindcss";
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font:
     14px "PingFang SC",
     "Hiragino Sans GB",
     sans-serif;
-  color: #e4ecfb;
-  background: #090d16;
-  --line: #253249;
-  --sky: #58d5ff;
+  color: #15223a;
+  background: #f4f6fa;
+  --line: #e0e5ee;
+  --sky: #5653d9;
 }
 header,
 nav,
@@ -21,7 +21,7 @@ header {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
-  background: #101725;
+  background: #ffffff;
 }
 header b {
   font-size: 20px;
@@ -36,13 +36,13 @@ main {
   background: var(--line);
 }
 section {
-  background: #101724;
+  background: #ffffff;
   padding: 22px;
   width: 26%;
   overflow: auto;
 }
 center {
-  background: radial-gradient(#1a2a42, #080c14);
+  background: radial-gradient(#eef1f8, #f4f6fa);
   flex: 1;
   align-items: center;
   justify-content: center;
@@ -58,9 +58,9 @@ video {
   margin: 13vh auto;
   width: min(550px, 92%);
   padding: 46px;
-  border: 1px solid #304361;
+  border: 1px solid #cfd6e3;
   border-radius: 22px;
-  background: linear-gradient(140deg, #192b43, #101725);
+  background: linear-gradient(140deg, #ffffff, #ffffff);
 }
 h1 {
   font-size: 32px;
@@ -79,7 +79,7 @@ label {
 }
 p,
 small {
-  color: #9cacbf;
+  color: #5e6c84;
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
@@ -87,9 +87,9 @@ button,
 select,
 textarea,
 input:not([type="checkbox"]) {
-  background: #1b293e;
+  background: #ffffff;
   padding: 10px;
-  border: 1px solid #31435f;
+  border: 1px solid #cfd6e3;
   border-radius: 8px;
   margin: 4px 2px;
   max-width: 100%;
@@ -111,7 +111,7 @@ button:disabled {
 }
 .active {
   background: var(--sky);
-  color: #061320;
+  color: #ffffff;
   font-weight: bold;
 }
 textarea,
@@ -130,7 +130,7 @@ article {
   margin: 10px 0;
 }
 .suggest {
-  color: #ffb979;
+  color: #995018;
 }
 .cut {
   text-decoration: line-through;
@@ -165,10 +165,10 @@ input[type="color"] {
 .draft {
   margin: 0;
   padding: 6px 24px;
-  background: #17283c;
+  background: #eaeefe;
 }
 .draft[role="alert"] {
-  color: #ffce8d;
+  color: #995018;
 }
 .draft a {
   color: var(--sky);

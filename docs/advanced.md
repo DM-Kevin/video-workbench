@@ -13,11 +13,21 @@
 - **拿到路径**　`pnpm --silent jingxu prepare "原片.mov"` 创建项目、转写并输出可编辑的保留区间。导演核准删留后在 roughCommand 后加视觉方案交回粗剪。原片可含中文名，仓库自身路径仍需纯 ASCII。
 - **说清样片风格**　`pnpm --silent jingxu styles` 可查个人卡、共享方法和[基础方向](../skills/motion-director/references/styles.json)。交粗剪时用 `--design "本期原创设想"` 或 `--style 界面聚光`，两者可并用。用 messageForUser 先向用户说明这期的构想，再发链接。只需保守机剪且已确定方向时，可用 `pnpm --silent jingxu start "原片.mov" --style 真人留白`。
 - **只改方案**　status 返回 designCommand 时，按最后一版 designNote 重新提案。执行 `pnpm --silent jingxu design ID REV --design "调整后的完整方案"` 即可保留原视频和时间码。若同时有剪辑意见，则交下一版视频和方案。
+- **可选预览**　粗剪、只改方案或样片都可随同一条命令追加 `--frame "布局.png" --frame "结果.jpg" --cover "封面.png"`。关键帧按参数顺序展示，最多六张。支持 PNG、JPEG、WebP，送审缩略副本转 JPEG。样片可再加 `--opening "片头.mp4"`，使用浏览器能播的 H.264 MP4。附件与当稿绑定，重交时重新列出仍要展示的文件。片头可以无声，不占用 15 秒代表段。附件不会自动拼接进全片，也不会作为独立成品导出。
+- **复盘**　`pnpm --silent jingxu recap ID` 从当期记录配对正式退回意见与紧接着的方案或版本说明，不修改项目。新片的 `prepare` 会自动返回 `recurringChecks`，只列其他至少两期已终审或已导出的项目共同提及的主题与期数，按关键词概括，一期内去重。不会跨期传递原话、路径或媒体。无需为此写复盘、提交偏好或调整审批。
 - **跟进审片**　`pnpm --silent jingxu wait ID --seconds 300` 等待工作台的决定。等待已结束，下一轮会话用 `pnpm --silent jingxu status ID` 恢复。只在 working 状态制作本轮。仅保存批注时不能抢先动工。
 - **提交视频**　按 status 给出的阶段与修订号执行 `pnpm --silent jingxu submit ID REV STAGE "审片.mp4" --source "对应工程" --summary "本次改动"`。仅 rough 阶段需追加上述视觉方案参数。样片和全片按已通过的 visualPlan 制作。可以用任意剪辑工具制作有声 MP4。版本体检使用本次实际视频，检查视频时长、可听音轨、峰值、静音和黑场。样片目标为通过的粗剪长度与 15 秒之间的较小值。
 - **定稿**　审核记录写在 `projects/ID/review.json`，版本、可编辑工程和导出文件分别位于 `reviews/`、`edits/` 和 `exports/`。外部工程按提交路径另行保留。各阶段都要等用户决定，没有启动的 Agent 无法被网页自动唤醒。
 
 完整操作和异常处理见 [jingxu-review](../skills/jingxu-review/SKILL.md)。以下命令在仓库根目录执行。兼容功能可用于手动导入和历史项目。
+
+## 可选的对象交接
+
+- `pnpm --silent jingxu preview ID REV 片段.mp4 --summary "进展"` 在制作中发布有声片段。会覆盖上次进度，不会推进审片。不能在仅改视觉方案时发布。
+- 在样片或全片 submit 命令后加 `--layers 对象.json`。具体字段、底片和局部替换示例见[对象清单](../skills/motion-director/references/layers.md)。清单为数组，编号使用中文、英文、数字、下划线或短横线，最多 64 个字符。最多 1500 个对象，其中快捷合成不超过 64 层。更多或复杂图层继续使用源工程。文本层需 Python 3、Pillow 及中文字体。macOS 使用系统黑体，Linux 使用 Noto Sans CJK。图片、声音和定位标记不依赖 Pillow。独立的混音工具仍需 NumPy。
+- `pnpm --silent jingxu assets ID [关键词]` 查询本期素材、关联对象、台词和时间。退回后 status 会为前 12 个批注尝试生成 JPEG 定位图，其余意见照常保留。定位图只在本机项目中使用。
+- 全片人工微调仅在当前待审且没有待处理意见时开放。每次生成独立新稿，恢复旧稿也会追加版本。重新提交同阶段时按稳定对象编号重放人工改动。若新意见明确要求放弃某个对象的修改，先把仍要保留的字段写回底稿，只变一个字段时用 `--release title.text`，要更换整个对象再用 `--release 编号`，多个编号用英文逗号分隔。整片音量与首尾对应 `'$film'`。放行终审后不再重渲染。
+- 制作预览、定位帧、分层副本与送审版本都在本期 reviews 目录，导出仍以最终审核文件的摘要为准。无需安装 OpenFilm 或加载外部网页和脚本。
 
 ## 手动导入与自由创作
 

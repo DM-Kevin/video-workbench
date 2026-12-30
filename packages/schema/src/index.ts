@@ -7,4 +7,6 @@ export * from "./course";
 export * from "./hits";
 export * from "./director";
 export * from "./review";
+export * from "./recap";
 export * from "./visual-plan";
+export * from "./layers";

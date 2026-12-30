@@ -1,3 +1,4 @@
+import { Brand } from "./components/FilmTools";
 import { ReviewHome, ReviewRoom } from "./components/ReviewRoom";
 import { ZodPropsInspector } from "./components/ZodPropsInspector";
 import { CreativeDesk } from "./components/CreativeDesk";
@@ -76,7 +77,7 @@ export function App() {
   return (
     <>
       <header inert={!!w.conflict || w.replacing}>
-        <b>◩　镜序</b>
+        <Brand />
         {t && (
           <button
             className="creative-switch"

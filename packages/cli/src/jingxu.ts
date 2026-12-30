@@ -2,6 +2,9 @@ import {
   readStyleLibrary,
   styleCommand,
 } from "../../../apps/server/src/store/style-library";
+import { withLayers, revisionContext } from "./layers";
+import { withPreviews, type PreviewInput } from "./previews";
+import { recurringTopics } from "./recurring";
 import { suggestRough } from "./rough-plan";
 import type { RawTranscriptItem } from "../../../apps/server/src/media/transcript-cleaner";
 import {
@@ -20,9 +23,11 @@ import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import {
+  effective,
   type ReviewState,
   type PlanInput,
   currentPlan,
+  reviewChanges,
   needsDesignOnly,
   visualSummary,
   makeVisualPlan,
@@ -55,7 +60,11 @@ const usage = [
   "pnpm jingxu plan 项目编号 [--engine whisper]  转写失败后原地重试",
   "pnpm jingxu rough 项目编号 修订号 保留段.json (--design 方案 或 --style 名称) [--summary 说明]",
   "pnpm jingxu status 项目编号  |  pnpm jingxu wait 项目编号 [--seconds 300]",
-  "pnpm jingxu submit 项目编号 修订号 rough|sample|full 审片.mp4 --source 可编辑工程 [--summary 说明]",
+  "pnpm jingxu submit 项目编号 修订号 rough|sample|full 审片.mp4 --source 可编辑工程 [--summary 说明] [--layers 对象.json]",
+  "pnpm jingxu preview 项目编号 修订号 制作片段.mp4 --summary 进展",
+  "pnpm jingxu assets 项目编号 [关键词]",
+  "粗剪、design 和样片可选附上 --frame 关键图.png（可重复）或 --cover 封面.jpg。样片另可附 --opening 片头.mp4，一起审",
+  "pnpm jingxu recap 项目编号  从已有退回记录只读整理本期反馈和对应改动",
   "pnpm jingxu list  |  pnpm jingxu serve",
 ].join("\n");
 
@@ -75,6 +84,8 @@ async function connected(url: string) {
     data?.protocol !== 1 ||
     data.visualPlans !== true ||
     data.styleCards !== true ||
+    data.reviewPreviews !== true ||
+    data.filmLayers !== true ||
     data.root !== realpathSync(projects)
   )
     throw Error(
@@ -139,7 +150,7 @@ async function describe(s: ReviewState) {
   const proposal = currentPlan(s),
     redesign = needsDesignOnly(s);
   const todo = redesign
-    ? "只重写样片文字方案，不重新剪片。先向用户说明哪些地方改变，仍需等审。"
+    ? "只更新样片方案和必要的示意图，不重新剪片。先向用户说明哪些地方改变，仍需等审。"
     : s.phase !== "working"
       ? phaseNames[s.phase] + "，停在这里，不能代替用户操作"
       : last?.decision === "revise"
@@ -157,6 +168,26 @@ async function describe(s: ReviewState) {
     phase: s.phase,
     revision: s.revision,
     task: todo,
+    revisionContext:
+      s.phase === "working" && last?.decision === "revise"
+        ? await revisionContext(d, last)
+        : undefined,
+    progress: s.progress,
+    protectedEdits: last?.stage === s.stage ? last.film?.tweaks : undefined,
+    layerHint:
+      s.phase === "working" && s.stage !== "rough"
+        ? "可选 --layers 对象.json。保留稳定编号，底片不要重复烘焙叠层和人工微调。仅当新意见明确替换时用 --release 指定对应编号。"
+        : undefined,
+    // 跨期只返回重复主题的计数，供新片自查。旧片的原话、偏好和路径不进入新任务。
+    ...(s.phase === "working" && s.stage === "rough" && !last
+      ? {
+          recurringChecks: recurringTopics(projects, s.projectId),
+        }
+      : {}),
+    previewHint:
+      s.phase === "working" && s.stage !== "full"
+        ? "有助判断时同轮附 --frame 关键图.png 或 --cover 封面.jpg，样片还可附 --opening 片头.mp4。附件不计入主片时长，无需另审。"
+        : undefined,
     visualPlan: proposal,
     // 以同一份文字作为对话和工作台的事实来源，接手的 Agent 也能读到原方案与整片意见。
     messageForUser:
@@ -207,6 +238,12 @@ async function describe(s: ReviewState) {
       number: v.number,
       file: join(d, "reviews", v.id + ".mp4"),
       source: v.sourceDir,
+      manual: v.manual,
+      film: v.film && { ...v.film, base: join(d, v.film.base) },
+      previews: v.previews?.map((p) => ({
+        kind: p.kind,
+        file: join(d, p.path),
+      })),
       summary: v.summary,
       visualPlan: v.visualPlan,
       designNote: v.designNote,
@@ -235,6 +272,7 @@ async function submit(
   source: string,
   summary: string,
   planInput: PlanInput = {},
+  extras: PreviewInput & { layers?: string; release?: string } = {},
 ) {
   const video = realpathSync(resolve(path)),
     edit = realpathSync(resolve(source));
@@ -252,10 +290,26 @@ async function submit(
     ...(planInput.design ? { design: planInput.design } : {}),
     summary,
   });
-  return (await request(
-    reviewPath(s.projectId) + "/submit?" + query,
-    await openAsBlob(video),
-  )) as ReviewState;
+  return withPreviews(
+    directory(s.projectId),
+    s.stage,
+    extras,
+    async (preview) => {
+      if (preview) query.set("preview", preview);
+      return withLayers(
+        directory(s.projectId),
+        extras.layers,
+        async (token) => {
+          if (token) query.set("layers", token);
+          if (extras.release) query.set("release", extras.release);
+          return (await request(
+            reviewPath(s.projectId) + "/submit?" + query,
+            await openAsBlob(video),
+          )) as ReviewState;
+        },
+      );
+    },
+  );
 }
 
 // 自动方案只压缩有明确词间隙的长停顿，保留两侧呼吸。重录、强调、语义改口留给 Agent 结合上下文判断。
@@ -302,6 +356,7 @@ async function rough(
   path: string,
   planInput: PlanInput,
   summary?: string,
+  extras: PreviewInput = {},
 ) {
   const d = directory(s.projectId),
     raw = join(d, "raw.mp4");
@@ -350,7 +405,7 @@ async function rough(
       " 段 · 剪去 " +
       reduced.toFixed(1) +
       " 秒";
-  return submit(s, result.cutVideoPath, edit, message, planInput);
+  return submit(s, result.cutVideoPath, edit, message, planInput, extras);
 }
 
 async function main() {
@@ -366,6 +421,11 @@ async function main() {
       summary: { type: "string" },
       design: { type: "string" },
       style: { type: "string" },
+      frame: { type: "string", multiple: true },
+      cover: { type: "string" },
+      opening: { type: "string" },
+      layers: { type: "string" },
+      release: { type: "string" },
       source: { type: "string" },
       seconds: { type: "string" },
       help: { type: "boolean" },
@@ -374,6 +434,63 @@ async function main() {
   if (!cmd || values.help) {
     console.log(usage);
     return;
+  }
+  if (
+    (values.frame ||
+      values.cover !== undefined ||
+      values.opening !== undefined) &&
+    !["submit", "rough", "design", "start"].includes(cmd)
+  )
+    throw Error("仅在交片或更新方案时附预览");
+  if (
+    (values.layers !== undefined || values.release !== undefined) &&
+    (cmd !== "submit" || stage === "rough")
+  )
+    throw Error("仅随样片或全片提交分层信息");
+  if (values.opening !== undefined && !(cmd === "submit" && stage === "sample"))
+    throw Error("仅在交样片时附片头");
+  if (cmd === "assets" && arg) {
+    await ensureServer();
+    const s = await state(arg),
+      d = directory(arg);
+    const all = await request("/" + arg + "/assets");
+    const query = (rev ?? "").toLowerCase();
+    const index = all
+      .filter((m: any) => m.role === "asset")
+      .map((m: any) => ({
+        name: m.name,
+        usage: m.usage,
+        file: join(d, m.assetPath),
+      }));
+    // 关联当前对象及其素材，保留人工替换后的实际指向。
+    const film = s.versions.at(-1)?.film;
+    if (film)
+      for (const l of effective(film).layers)
+        index.push({
+          name: l.label,
+          kind: l.kind,
+          id: l.id,
+          start: l.start,
+          end: l.end,
+          cue: l.cue,
+          file: "src" in l ? join(d, l.src) : undefined,
+          text: l.kind === "text" ? l.text : undefined,
+        });
+    return index.filter((item: object) =>
+      JSON.stringify(item).toLowerCase().includes(query),
+    );
+  }
+  if (cmd === "recap" && arg) {
+    const d = directory(arg);
+    const file = join(d, "review.json");
+    if (realpathSync(file) !== join(realpathSync(projects), arg, "review.json"))
+      throw Error("项目审片记录路径无效");
+    const data: ReviewState = read(file);
+    if (data.projectId !== arg) throw Error("项目编号不符");
+    return {
+      changes: reviewChanges(data),
+      recurringChecks: recurringTopics(projects, arg),
+    };
   }
   // 采集、查询和导出可独立工作，不必启动审片服务或创建项目。保留原 styles 返回数组的约定。
   if (cmd === "style") return styleCommand(arg, rev);
@@ -395,6 +512,7 @@ async function main() {
       "status",
       "rough",
       "submit",
+      "preview",
       "wait",
       "list",
       "serve",
@@ -442,7 +560,7 @@ async function main() {
     const s = await state(id);
     const keep = await plan(s, values.engine, script);
     if (cmd === "start")
-      return describe(await rough(s, keep, input, values.summary));
+      return describe(await rough(s, keep, input, values.summary, values));
     return {
       ...(await describe(s)),
       keep,
@@ -456,6 +574,18 @@ async function main() {
     };
   }
   let s = await state(arg);
+  if (cmd === "preview" && stage) {
+    working(s, rev, s.stage);
+    const query = new URLSearchParams({
+      revision: rev,
+      summary: values.summary ?? "制作中",
+    });
+    await request(
+      reviewPath(arg) + "/progress?" + query,
+      await openAsBlob(realpathSync(resolve(stage))),
+    );
+    return describe(await state(arg));
+  }
   if (cmd === "wait") {
     const seconds = Number(values.seconds ?? 300);
     if (!Number.isFinite(seconds) || seconds < 0)
@@ -469,19 +599,29 @@ async function main() {
     working(s, rev, "rough");
     if (!needsDesignOnly(s))
       throw Error("请先核对最新审片任务，当前不需要单独改风格");
-    s = await request(reviewPath(arg) + "/design", {
-      revision: s.revision,
-      versionId: s.versions.at(-1)!.id,
-      ...input,
-    });
+    s = await withPreviews(directory(arg), s.stage, values, (preview) =>
+      request(reviewPath(arg) + "/design", {
+        revision: s.revision,
+        versionId: s.versions.at(-1)!.id,
+        ...input,
+        preview,
+      }),
+    );
   } else if (cmd === "rough" && stage) {
     working(s, rev, "rough");
     if (needsDesignOnly(s))
       throw Error("请用 jingxu design 更新方案，保留原粗剪");
-    s = await rough(s, stage, input, values.summary);
+    s = await rough(s, stage, input, values.summary, values);
   } else if (cmd === "submit" && file && values.source) {
     working(s, rev, stage);
-    s = await submit(s, file, values.source, values.summary ?? "", input);
+    s = await submit(
+      s,
+      file,
+      values.source,
+      values.summary ?? "",
+      input,
+      values,
+    );
   } else if (cmd !== "status") throw Error(usage);
   return describe(s);
 }

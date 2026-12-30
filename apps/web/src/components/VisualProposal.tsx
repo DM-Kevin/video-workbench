@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { ReviewExtras } from "./ReviewExtras";
 import { StyleDemo } from "./StyleDemo";
 import {
   styleLibrary,
@@ -345,6 +346,8 @@ export function StyleShelf({
 }
 
 type Props = {
+  project: string;
+  pause: () => void;
   version: ReviewVersion;
   plan?: VisualPlan;
   editable: boolean;
@@ -356,6 +359,8 @@ type Props = {
 
 // 展示实际交付的文字和颜色快照。旧版缺少记录时明确区分，不能按今天的库倒推一个历史方案。
 export function VisualProposal({
+  project,
+  pause,
   version,
   plan,
   editable,
@@ -365,7 +370,9 @@ export function VisualProposal({
   save,
 }: Props) {
   const rough = version.stage === "rough";
-  if (!plan && !rough) return null;
+  const attached = !!version.previews?.length;
+  const subject = rough ? "风格意见" : "预览意见";
+  if (!plan && !rough && !attached) return null;
   const history = version.earlierDesigns ?? [];
   const body = (
     <>
@@ -395,14 +402,29 @@ export function VisualProposal({
               <p>
                 {item.plan?.name}　{item.plan?.text} {item.plan?.detail}
               </p>
+              <ReviewExtras
+                project={project}
+                pause={pause}
+                items={item.previews}
+              />
               <small>修改意见　{item.feedback}</small>
             </div>
           ))}
         </details>
       )}
+    </>
+  );
+  const extra = (
+    <>
+      <ReviewExtras
+        key={version.previews?.[0]?.path}
+        project={project}
+        pause={pause}
+        items={version.previews}
+      />
       {version.designNote && (
         <div className="jr-feedback">
-          <small>整片风格意见</small>
+          <small>{rough ? "整片风格意见" : "预览意见"}</small>
           <p>{version.designNote}</p>
         </div>
       )}
@@ -413,31 +435,38 @@ export function VisualProposal({
               disabled={blocked}
               onClick={() => change(version.designNote ?? "")}
             >
-              {version.designNote ? "编辑风格意见" : "提风格意见"}
+              {version.designNote ? "编辑" : "提"}
+              {subject}
             </button>
             {version.designNote && (
               <button disabled={blocked} onClick={() => save("")}>
-                撤销风格意见
+                撤销{subject}
               </button>
             )}
           </div>
         ) : (
           <div className="jr-design-edit">
-            <StyleShelf
-              addToDraft={(name) => {
-                const note = "希望参考「" + name + "」。";
-                if (!draft.includes(note))
-                  change(draft + (draft ? "\n" : "") + note);
-              }}
-            />
+            {rough && (
+              <StyleShelf
+                addToDraft={(name) => {
+                  const note = "希望参考「" + name + "」。";
+                  if (!draft.includes(note))
+                    change(draft + (draft ? "\n" : "") + note);
+                }}
+              />
+            )}
             <textarea
-              aria-label="整片风格意见"
+              aria-label={rough ? "整片风格意见" : "预览意见"}
               autoFocus
               rows={3}
               value={draft}
               maxLength={1200}
               onChange={(e) => change(e.target.value)}
-              placeholder="比如换成浅色背景，保留真实录屏，减少跳字。"
+              placeholder={
+                rough
+                  ? "比如换成浅色背景，保留真实录屏，减少跳字。"
+                  : "比如片头保留原声，封面标题再短一些。"
+              }
             />
             {draft.length > 1200 && <small>请将意见缩短到 1200 字以内。</small>}
             <div className="jr-line">
@@ -447,7 +476,7 @@ export function VisualProposal({
                 disabled={!draft.trim() || draft.length > 1200}
                 onClick={() => save(draft)}
               >
-                保存风格意见
+                保存{subject}
               </button>
             </div>
           </div>
@@ -456,10 +485,23 @@ export function VisualProposal({
   );
   if (!rough)
     return (
-      <details className="jr-design">
-        <summary>已确认的视觉方案 · {plan?.name}</summary>
-        {body}
-      </details>
+      <>
+        {plan && (
+          <details className="jr-design">
+            <summary>已确认的视觉方案 · {plan.name}</summary>
+            {body}
+          </details>
+        )}
+        {attached && (
+          <div className="jr-design">
+            <div className="jr-line">
+              <h2>随样片预览</h2>
+              <small>本轮一起审</small>
+            </div>
+            {extra}
+          </div>
+        )}
+      </>
     );
   return (
     <div className="jr-design">
@@ -471,6 +513,7 @@ export function VisualProposal({
         </small>
       </div>
       {body}
+      {extra}
     </div>
   );
 }

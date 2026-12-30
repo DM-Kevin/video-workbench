@@ -11,9 +11,9 @@ header nav {
   white-space: nowrap;
 }
 header .creative-switch {
-  background: #10313d;
-  border: 1px solid #29758d;
-  color: #82e6ff;
+  background: #eaeefe;
+  border: 1px solid #b7bdf7;
+  color: #5653d9;
   font-weight: 600;
   padding-inline: 18px;
 }
@@ -30,7 +30,7 @@ main.cd {
   min-height: 540px;
   height: calc(100dvh - 78px);
   grid-template-rows: minmax(0, 1fr);
-  background: #273145;
+  background: #e0e5ee;
 }
 .cd section {
   width: 100%;
@@ -56,7 +56,7 @@ main.cd {
 }
 .cd small {
   display: block;
-  color: #94a9c1;
+  color: #5e6c84;
   line-height: 1.6;
   font-size: 12px;
 }
@@ -67,7 +67,7 @@ main.cd {
   justify-content: space-between;
 }
 .cd-row > span {
-  color: #a0b5cd;
+  color: #5e6c84;
   font-size: 12px;
   overflow: hidden;
   white-space: nowrap;
@@ -113,7 +113,7 @@ main.cd {
 .cd-source b,
 .cd-version b {
   font-size: 12px;
-  color: #76dfcf;
+  color: #087562;
   font-variant-numeric: tabular-nums;
 }
 .cd-source small {
@@ -123,8 +123,8 @@ main.cd {
   margin-bottom: 6px;
 }
 .cd-library button[aria-pressed="true"] {
-  border-color: #439bc0;
-  background: #133147;
+  border-color: #5653d9;
+  background: #eaeefe;
 }
 .cd-item {
   display: flex;
@@ -139,7 +139,7 @@ main.cd {
   width: 100%;
 }
 .cd-item button:hover {
-  border-color: #439bc0;
+  border-color: #5653d9;
 }
 .cd-item input {
   width: 17px;
@@ -158,8 +158,8 @@ main.cd {
   margin: 9px 0 6px;
   padding: 10px 0;
   border-radius: 8px;
-  border: 1px dashed #456084;
-  background: #17253a;
+  border: 1px dashed #cfd6e3;
+  background: #f4f6fa;
   color: var(--sky);
   text-align: center;
   cursor: pointer;
@@ -181,7 +181,7 @@ main.cd {
   align-items: stretch;
   gap: 15px;
   justify-content: space-between;
-  background: radial-gradient(ellipse, #1b2b42, #090d16);
+  background: radial-gradient(ellipse, #eef1f8, #f4f6fa);
 }
 .cd-stage {
   width: 100%;
@@ -229,7 +229,7 @@ main.cd {
 }
 .cd-controls time {
   font-variant-numeric: tabular-nums;
-  color: #c9d7e9;
+  color: #384660;
 }
 .cd-controls a {
   margin-left: auto;
@@ -240,7 +240,7 @@ main.cd {
   line-height: 1.7;
 }
 .cd-brief p[role="alert"] {
-  color: #ffb979;
+  color: #995018;
 }
 .cd-brief textarea {
   display: block;
@@ -262,16 +262,16 @@ main.cd {
 }
 .cd-result button {
   color: var(--sky);
-  border-color: #416383;
+  border-color: #cfd6e3;
 }
 .cd-result textarea {
   font-size: 12px;
   margin: 9px 0;
-  color: #cbdaed;
+  color: #15223a;
 }
 .cd-result span {
   font-size: 13px;
-  color: #76dfcf;
+  color: #087562;
 }
 .cd-bundle {
   border-top: 1px solid var(--line);

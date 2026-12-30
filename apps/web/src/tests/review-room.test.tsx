@@ -16,7 +16,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function setup(stage: "rough" | "full") {
+function setup(stage: ReviewState["stage"], init?: (s: ReviewState) => void) {
   const state: ReviewState = {
     stage,
     projectId: "example",
@@ -53,6 +53,7 @@ function setup(stage: "rough" | "full") {
       },
     ],
   };
+  init?.(state);
   const sent: any[] = [];
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   vi.stubGlobal(
@@ -163,4 +164,122 @@ it("样片方案与粗剪一起审，整片风格意见不绑定任何时间码"
     { revision: 3, action: "design-note", versionId: "version1", text },
     { revision: 4, action: "revise", versionId: "version1" },
   ]);
+});
+
+it("片头与封面同轮可看，意见不挂到样片时间轴，也不误进只改方案分支", async () => {
+  const sent = setup("sample", (s) => {
+    s.versions[0].previews = [
+      { kind: "cover", path: "reviews/stills/cover.jpg", digest: "a" },
+      { kind: "opening", path: "reviews/stills/opening.mp4", digest: "b" },
+    ];
+  });
+  await screen.findByRole("button", { name: "查看封面" });
+  screen.getByRole("button", { name: "查看片头" });
+  expect(screen.getByText("通过，制作全片").hasAttribute("disabled")).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByText("提预览意见"));
+  fireEvent.change(screen.getByLabelText("预览意见"), {
+    target: { value: "片头短一点" },
+  });
+  fireEvent.click(screen.getByText("保存预览意见"));
+  fireEvent.click(await screen.findByText("退回修改 · 1 条"));
+  await screen.findByText("等待15 秒样片返修");
+  expect(sent[0]).toEqual({
+    revision: 3,
+    action: "design-note",
+    versionId: "version1",
+    text: "片头短一点",
+  });
+  expect(sent[1].action).toBe("revise");
+});
+it("终审后原流程直接导出，复盘收起并可回看旧版意见", async () => {
+  const sent = setup("full", (s) => {
+    s.phase = "approved";
+    const v = s.versions[0];
+    s.versions = [
+      {
+        ...v,
+        id: "prev",
+        decision: "revise",
+        notes: [{ id: "n", text: "字幕别压着图", timeSec: 1 }],
+      },
+      { ...v, number: 2, decision: "pass", summary: "已移到下方" },
+    ];
+  });
+  const recap = await screen.findByText(/本期返修回顾/);
+  expect(recap.closest("details")?.open).toBe(false);
+  screen.getByText("确认导出 MP4");
+  fireEvent.click(recap);
+  screen.getByText("已移到下方", { selector: "article p" });
+  fireEvent.click(screen.getByText(/全片 V1.*00:01/));
+  await screen.findByText("返回当前版本");
+  const player = screen.getByLabelText("审片播放器") as HTMLVideoElement;
+  // jsdom 不解码 MP4，需模拟元数据事件实际带来的时长，否则播放器会把定位点截到零秒。
+  Object.defineProperty(player, "duration", { value: 19 });
+  fireEvent.loadedMetadata(player);
+  expect(player.currentTime).toBe(1);
+  expect(sent).toHaveLength(0);
+});
+
+it("可同时指向对象与区间，草稿不允许误过审", async () => {
+  const sent = setup("full", (s) => {
+    s.versions[0].film = {
+      base: "reviews/test.mp4",
+      duration: 19,
+      hashes: {},
+      tweaks: [],
+      layers: [
+        {
+          id: "caption",
+          kind: "text",
+          label: "片头字",
+          text: "题目",
+          size: 0.05,
+          x: 0.1,
+          y: 0.3,
+          w: 0.8,
+          h: 0.3,
+          start: 0,
+          end: 6,
+          hidden: false,
+          color: "#ffffff",
+        },
+      ],
+    };
+  });
+  fireEvent.click(await screen.findByText("选对象"));
+  fireEvent.click(screen.getByRole("button", { name: "选中片头字" }));
+  fireEvent.click(screen.getByText("微调"));
+  fireEvent.click(screen.getByText("取消"));
+  expect(screen.getByText("终审通过").hasAttribute("disabled")).toBe(false);
+  fireEvent.click(await screen.findByText("选区间"));
+  expect(screen.getByText("终审通过").hasAttribute("disabled")).toBe(true);
+  fireEvent.change(screen.getByLabelText("定位播放秒数"), {
+    target: { value: "2.75" },
+  });
+  fireEvent.click(screen.getByText("选对象"));
+  fireEvent.click(screen.getByRole("button", { name: "选中片头字" }));
+  fireEvent.change(screen.getByLabelText("批注意见"), {
+    target: { value: "多停半秒" },
+  });
+  fireEvent.click(screen.getByText("＋ 保存批注"));
+  await screen.findByText("退回修改 · 1 条");
+  expect(sent[0]).toMatchObject({
+    timeSec: 0,
+    endSec: 2.75,
+    targetId: "caption",
+    text: "多停半秒",
+  });
+  expect(screen.queryByText("微调")).toBeNull();
+});
+
+it("旧片只有主动打开微调才展示整片工具，取消不改记录", async () => {
+  const sent = setup("full");
+  fireEvent.click(await screen.findByText("微调"));
+  expect(screen.queryByText("终审通过")).toBeNull();
+  screen.getByText(/这一版没有独立图层/);
+  fireEvent.click(screen.getByText("取消"));
+  screen.getByText("终审通过");
+  expect(sent).toEqual([]);
 });

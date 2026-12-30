@@ -122,6 +122,43 @@ def bed(track, points, n):
     return track[:n] * curve[:, None]
 
 
+def prepare_voice(pcm, reduction):
+    # 在混音前对独立的口播轨轻度降噪。连续样本经过滤镜有延迟，给结尾补静音再裁去延迟，
+    # 使用 FFmpeg 的时间戳以外还要核对实际波形，不用对齐不明的输出替换原话。
+    if not 0 <= reduction <= 12:
+        raise ValueError("denoiseDB 可选 0 至 12，0 表示不处理")
+    if not reduction:
+        return pcm
+    # afftdn 每个分析窗为 25 ms，使用脉冲实测本机版本的固定延迟，补偿后保持样本数。
+    def process(a):
+        data = run(['ffmpeg', '-v', 'error', *RAW, '-af', f'afftdn=nr={max(.01,reduction)}:nf=-45',
+                    '-f', 'f32le', '-'], np.pad(a.astype('<f4'), ((0, RATE // 8), (0, 0))).tobytes())
+        return np.frombuffer(data.stdout, dtype='<f4').reshape(-1, 2)
+    impulse = np.zeros((RATE // 4, 2), np.float32)
+    impulse[RATE // 10] = .5
+    delay = int(np.argmax(np.abs(process(impulse)[:, 0]))) - RATE // 10
+    if not 0 <= delay < RATE // 8:
+        raise ValueError("降噪延迟异常，请使用原始口播轨")
+    return process(pcm)[delay:delay+len(pcm)]
+
+
+def duck_curve(voice, depth):
+    # 只看口播，避免提示音触发避让。20 ms 分窗，快速压低、慢速回升，短停顿不会抽动。
+    if not 0 <= depth <= 24:
+        raise ValueError("duckDB 可选 0 至 24，0 表示不避让")
+    hop = RATE // 50
+    frames = np.pad(voice, ((0, -len(voice) % hop), (0, 0))).reshape(-1, hop, 2)
+    rms = np.sqrt(np.mean(frames**2, axis=(1, 2)))
+    db = 20*np.log10(np.maximum(rms, 1e-7))
+    threshold = max(-56, float(np.percentile(db, 95))-22)
+    envelope, value = [], 0.0
+    for target in np.clip((db-threshold)/9, 0, 1):
+        value += (target-value) * (.8 if target > value else .055)
+        envelope.append(value)
+    level = np.interp(np.arange(len(voice)), np.arange(len(envelope))*hop, envelope)
+    return gain(-depth*level).astype(np.float32)[:, None]
+
+
 def mix(folder, n):
     cfg = json.loads(child(folder, 'audio.json').read_text(encoding='utf-8'))
     if not isinstance(cfg, dict) or not isinstance(cfg.get('hits', []), list):
@@ -134,10 +171,13 @@ def mix(folder, n):
     source = child(public, 'source.mp4')
     if abs(samples(source) - n) > RATE * 0.05:
         raise ValueError('主干与画面相差超过 50 毫秒，请核对粗剪和帧率')
-    voice = audio(source, n)
+    reduction = number(cfg.get('denoiseDB', 0))
+    voice = prepare_voice(audio(source, n), reduction)
     voice_i, voice_tp = meter(voice)
     out = voice.copy()
     report = {'voiceLUFS': voice_i, 'voiceTP': voice_tp, 'music': cfg['music'], 'hits': []}
+    if reduction:
+        report['denoiseDB'] = reduction
     if cfg['music'] is not None:
         if not isinstance(cfg['music'], str) or not re.fullmatch(r'[\w -]+', cfg['music']):
             raise ValueError('music 请填 public 下不含扩展名的 WAV 文件名或 null')
@@ -146,7 +186,12 @@ def mix(folder, n):
         # 只做一次全曲响度匹配，之后仅按导演指定的包络调整，不追随每个字忽大忽小。
         report['musicLUFS'] = music_i
         report['musicLooped'] = len(music) < n
-        out += bed(music, cfg['bed'], n) * gain(voice_i - music_i)
+        background = bed(music, cfg['bed'], n) * gain(voice_i - music_i)
+        depth = number(cfg.get('duckDB', 0))
+        if depth:
+            background *= duck_curve(voice, depth)
+            report['duckDB'] = depth
+        out += background
 
     if not cfg.get('hits'):
         return out, report

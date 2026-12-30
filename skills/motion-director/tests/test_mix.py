@@ -18,6 +18,25 @@ spec.loader.exec_module(mix)
 
 
 class TestMix(TestCase):
+    def test_duck(self):
+        voice = np.zeros((96031, 2), np.float32)
+        voice[4800:48000] = .2
+        curve = mix.duck_curve(voice, 9)
+        self.assertEqual(curve.shape, (96031, 1))
+        self.assertAlmostEqual(float(curve[24000, 0]), 10**(-9/20), places=4)
+        self.assertGreater(curve[-1, 0], .9)
+        with self.assertRaises(ValueError):
+            mix.duck_curve(voice, 70)
+
+    @skipUnless(shutil.which("ffmpeg"), "需要 FFmpeg")
+    def test_denoise_alignment(self):
+        voice = np.zeros((48007, 2), np.float32)
+        voice[24000] = .5
+        self.assertIs(mix.prepare_voice(voice, 0), voice)
+        out = mix.prepare_voice(voice, 5)
+        self.assertEqual(out.shape, voice.shape)
+        self.assertEqual(int(np.argmax(out[:, 0])), 24000)
+
     def test_curve(self):
         # 半秒时应落在分贝中点，不能按波形振幅等分。末端必须淡到零。
         out = mix.bed(np.ones((96000, 2)), [[0, -20], [1, 0]], 96000)

@@ -1,3 +1,4 @@
+import { run } from "../media/ffmpeg";
 import { randomUUID } from "node:crypto";
 import {
   createWriteStream,
@@ -15,6 +16,8 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
   ReviewDecision,
+  TuneRequest,
+  activeLayers,
   UpdateDesign,
   needsDesignOnly,
   makeVisualPlan,
@@ -26,6 +29,8 @@ import { base, type Context } from "../app";
 import { read, TimelineConflict } from "../store/project-store";
 import { readStyleLibrary } from "../store/style-library";
 import { inspectDelivery, reviewDigest } from "../qa/review-check";
+import { prepareFilm, applyChange } from "../media/review-film";
+import { preparePreviews, verifyPreviews } from "../store/review-previews";
 
 export const hasReview = (d: string) => existsSync(join(d, "review.json"));
 export function initReview(
@@ -62,7 +67,11 @@ function checkVersion(s: ReviewState, rev: number) {
   if (s.revision !== rev)
     throw new TimelineConflict("审片记录已更新，请刷新并核对当前版本");
 }
-function saveReview(d: string, s: ReviewState) {
+function saveReview(
+  d: string,
+  s: ReviewState,
+  preview?: Awaited<ReturnType<typeof preparePreviews>>,
+) {
   // 仅本地服务能提交，CLI 和页面走同一入口。任何耗时工作结束后都做一次版本比较；
   // 读版本与原子替换之间没有 await，两个标签页或两位导演无法互相覆盖。
   checkVersion(loadReview(d), s.revision);
@@ -70,7 +79,18 @@ function saveReview(d: string, s: ReviewState) {
   s.revision++;
   s.updatedAt = Date.now();
   writeFileSync(tmp, JSON.stringify(s, null, 2), { flag: "wx" });
-  renameSync(tmp, join(d, "review.json"));
+  // 先完成并发检查和临时文件写入，再将附件与本次版本一起发布。失败时恢复暂存目录。
+  try {
+    preview?.move();
+    try {
+      renameSync(tmp, join(d, "review.json"));
+    } catch (error) {
+      preview?.undo();
+      throw error;
+    }
+  } finally {
+    rmSync(tmp, { force: true });
+  }
   return s;
 }
 function mediaPath(d: string, v: ReviewVersion) {
@@ -96,17 +116,107 @@ export function reviewRoutes({ app, store }: Context) {
     // 旧版服务会忽略附带的视觉方案。让新版客户端在发送原片前就能识别。
     visualPlans: true,
     styleCards: true,
+    reviewPreviews: true,
+    filmLayers: true,
     root: realpathSync(store.root),
   }));
   // 浏览器只读。写入交给本机技能，网页内容或第三方站点不能直接替用户添卡。
   app.get("/api/jingxu/styles", async (_r, reply) =>
     reply.header("Cache-Control", "no-store").send(readStyleLibrary()),
   );
-  app.get(path, async (r: any, reply) =>
-    reply
-      .header("Cache-Control", "no-store")
-      .send(loadReview(directory(r.params.id))),
-  );
+  app.get(path, async (r: any, reply) => {
+    const d = directory(r.params.id),
+      s = loadReview(d);
+    if (s.phase === "working") {
+      const file = join(d, "reviews", "progress.json");
+      if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
+        const p = read(file);
+        if (p.revision === s.revision) s.progress = p;
+      }
+    }
+    return reply.header("Cache-Control", "no-store").send(s);
+  });
+  // 制作中的片段不占正式版本号，不覆盖上次交付。仅保留当前预览，避免每次刷新都积累视频。
+  app.post(path + "/progress", async (r: any) => {
+    const d = directory(r.params.id),
+      s = loadReview(d);
+    const { summary, revision } = r.query;
+    checkVersion(s, Number(revision));
+    if (
+      s.phase !== "working" ||
+      needsDesignOnly(s) ||
+      typeof summary !== "string" ||
+      summary.length > 300 ||
+      typeof r.body?.pipe !== "function"
+    )
+      throw Error("当前无法发布制作预览");
+    const id = randomUUID(),
+      dir = join(d, "reviews"),
+      file = join(dir, "progress-" + id + ".mp4"),
+      meta = join(dir, "progress.json"),
+      tmp = file + ".tmp";
+    try {
+      await pipeline(r.body, createWriteStream(file, { flags: "wx" }));
+      await inspectDelivery(file);
+      checkVersion(loadReview(d), s.revision);
+      const old = lstatSync(meta, { throwIfNoEntry: false })?.isFile()
+        ? read(meta)
+        : null;
+      const result = { id, revision: s.revision, summary };
+      writeFileSync(tmp, JSON.stringify(result), { flag: "wx" });
+      renameSync(tmp, meta);
+      if (old && /^[0-9a-f-]{36}$/.test(old.id))
+        rmSync(join(dir, "progress-" + old.id + ".mp4"), { force: true });
+      return result;
+    } catch (e) {
+      rmSync(file, { force: true });
+      throw e;
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+  });
+  // 缩略图来自该版本实际画面。浏览器按可见性加载和缓存，老项目无需迁移，也不用同时加载多条完整视频。
+  app.get(path + "/:version/poster", async (r: any, reply) => {
+    const d = directory(r.params.id);
+    const v = loadReview(d).versions.find((x) => x.id === r.params.version);
+    if (!v) return reply.code(404).send();
+    const { stdout } = await run(
+      "ffmpeg",
+      [
+        "-nostdin",
+        "-v",
+        "error",
+        "-threads",
+        "1",
+        "-protocol_whitelist",
+        "file",
+        "-f",
+        "mov",
+        "-ss",
+        String(Math.min(0.4, v.check.durationSec / 3)),
+        "-i",
+        mediaPath(d, v),
+        "-map",
+        "0:V:0",
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=144:144:force_original_aspect_ratio=decrease",
+        "-threads",
+        "1",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "mjpeg",
+        "-",
+      ],
+      { encoding: "buffer", timeout: 12000 },
+    );
+    return reply
+      .type("image/jpeg")
+      .header("Cache-Control", "private, max-age=86400, immutable")
+      .send(stdout);
+  });
   app.get(path + "/:version/media", async (r: any, reply) => {
     const d = directory(r.params.id);
     const v = loadReview(d).versions.find((v) => v.id === r.params.version);
@@ -115,7 +225,7 @@ export function reviewRoutes({ app, store }: Context) {
     return reply.sendFile(r.params.id + "/reviews/" + v.id + ".mp4");
   });
 
-  // 仅修改设计时不接收新文件，不变更版本编号、原声、体检或任何媒体。校验旧页签和并行 Agent 的写入。
+  // 单改方案可更新示意图，但不变更粗剪编号、原声、时间码和体检。旧图随历史方案保留。
   app.post(path + "/design", async (r: any) => {
     const d = directory(r.params.id),
       s = loadReview(d);
@@ -128,19 +238,25 @@ export function reviewRoutes({ app, store }: Context) {
       { style: change.style, design: change.design },
       readStyleLibrary().cards,
     );
-    if (JSON.stringify(v.visualPlan) === JSON.stringify(next))
+    const preview = await preparePreviews(d, "rough", change.preview);
+    const sameImages =
+      (preview?.items ?? []).map((x) => x.kind + ":" + x.digest).join() ===
+      (v.previews ?? []).map((x) => x.kind + ":" + x.digest).join();
+    if (JSON.stringify(v.visualPlan) === JSON.stringify(next) && sameImages)
       throw Error("方案未变化，请按本轮意见调整");
     (v.earlierDesigns ??= []).push({
       plan: v.visualPlan,
+      previews: v.previews,
       feedback: v.designNote!,
       changedAt: Date.now(),
     });
     v.visualPlan = next;
+    v.previews = preview?.items;
     delete v.designNote;
     delete v.decision;
     delete v.decidedAt;
     s.phase = "review";
-    return saveReview(d, s);
+    return saveReview(d, s, preview);
   });
 
   // 交片只能发生在 Agent 回合。样片、全片和返修各自绑定接到任务时的阶段与修订号。
@@ -182,6 +298,17 @@ export function reviewRoutes({ app, store }: Context) {
     let kept = false;
     try {
       await pipeline(r.body, createWriteStream(temp, { flags: "wx" }));
+      if (stage === "rough" && r.query.layers !== undefined)
+        throw Error("请在样片或全片交接对象");
+      const last = s.versions.at(-1);
+      const film = await prepareFilm(
+        d,
+        id,
+        temp,
+        r.query.layers,
+        last?.stage === stage ? last?.film : undefined,
+        r.query.release,
+      );
       const check = await inspectDelivery(
         temp,
         stage === "sample" ? sampleTarget(s) : undefined,
@@ -199,7 +326,10 @@ export function reviewRoutes({ app, store }: Context) {
           timeSec: 0,
           label: "全片和通过的粗剪时长不同，请核对有没有漏段或多余片尾",
         });
+      const preview = await preparePreviews(d, s.stage, r.query.preview);
       const v: ReviewVersion = {
+        film,
+        previews: preview?.items,
         id,
         stage,
         number: 1 + s.versions.filter((v) => v.stage === stage).length,
@@ -214,12 +344,77 @@ export function reviewRoutes({ app, store }: Context) {
       renameSync(temp, file);
       s.versions.push(v);
       s.phase = "review";
-      saveReview(d, s);
+      saveReview(d, s, preview);
       kept = true;
       return s;
     } finally {
       rmSync(temp, { force: true });
-      if (!kept) rmSync(file, { force: true });
+      if (!kept) {
+        rmSync(file, { force: true });
+        rmSync(join(d, "reviews", id), { recursive: true, force: true });
+      }
+    }
+  });
+
+  // 只在没有待处理意见的全片终审中开放微调。恢复也生成独立的新版本，旧版意见与决策留在原处。
+  app.post(path + "/tune", async (r: any) => {
+    const d = directory(r.params.id),
+      s = loadReview(d),
+      v = s.versions.at(-1);
+    const a = TuneRequest.parse(r.body);
+    checkVersion(s, a.revision);
+    if (
+      s.phase !== "review" ||
+      s.stage !== "full" ||
+      !v ||
+      a.versionId !== v.id ||
+      v.notes.length ||
+      v.designNote
+    )
+      throw Error("请在无待处理意见的全片终审中微调");
+    const src = a.restore
+      ? s.versions.find(
+          (x) => x.id === a.restore && x.stage === "full" && x.id !== v.id,
+        )
+      : v;
+    if (!src) throw Error("请选择本期另一版全片");
+    const media = mediaPath(d, src);
+    if ((await reviewDigest(media)) !== src.digest)
+      throw Error("原版本文件已变化");
+    const id = randomUUID(),
+      file = join(d, "reviews", id + ".mp4");
+    try {
+      const film = a.change
+        ? await applyChange(d, v, a.change, file)
+        : src.film;
+      if (!a.change) await copyFile(media, file);
+      const digest = await reviewDigest(file);
+      if (!a.change && digest !== src.digest) throw Error("恢复的文件已变化");
+      if (digest === v.digest) throw Error("与当前版本相同");
+      const check = await inspectDelivery(file);
+      const label =
+        a.change?.id === "$film"
+          ? "整片"
+          : film?.layers.find((l) => l.id === a.change?.id)?.label;
+      const manual = a.change ? "微调 · " + label : "恢复 V" + src.number;
+      v.superseded = true;
+      s.versions.push({
+        id,
+        stage: "full",
+        number: v.number + 1,
+        submittedAt: Date.now(),
+        summary: manual,
+        manual,
+        sourceDir: src.sourceDir,
+        film,
+        digest,
+        check,
+        notes: [],
+      });
+      return saveReview(d, s);
+    } catch (e) {
+      rmSync(file, { force: true });
+      throw e;
     }
   });
 
@@ -266,13 +461,28 @@ export function reviewRoutes({ app, store }: Context) {
     }
     if (s.phase !== "review") throw Error("当前没有待审版本");
     if (a.action === "design-note") {
-      if (s.stage !== "rough") throw Error("仅粗剪阶段可提整片风格意见");
-      // 风格属于整片，不给它编造一个时间戳。空文字表示撤销已有的设计意见。
+      if (s.stage !== "rough" && !(s.stage === "sample" && v.previews?.length))
+        throw Error("仅粗剪方案或样片附带预览可以单独提意见");
+      // 方案、附图和片头不在主片时间轴上。空文字表示撤销已有的意见。
       if (a.text) v.designNote = a.text;
       else delete v.designNote;
     } else if (a.action === "note") {
       if (a.timeSec > v.check.durationSec) throw Error("批注时刻超出此版视频");
+      if (
+        a.endSec !== undefined &&
+        (a.endSec <= a.timeSec || a.endSec > v.check.durationSec)
+      )
+        throw Error("批注区间无效");
+      if (
+        a.targetId &&
+        !activeLayers(v.film, a.timeSec, a.endSec).some(
+          (l) => l.id === a.targetId,
+        )
+      )
+        throw Error("此时没有选中的对象");
       v.notes.push({
+        endSec: a.endSec,
+        targetId: a.targetId,
         id: randomUUID(),
         timeSec: a.timeSec,
         text: a.text,
@@ -291,6 +501,7 @@ export function reviewRoutes({ app, store }: Context) {
     } else {
       if (v.notes.length || v.designNote)
         throw Error("仍有修改意见，请先退回修改或撤销意见");
+      await verifyPreviews(d, v.previews);
       if ((await reviewDigest(mediaPath(d, v))) !== v.digest)
         throw Error("送审文件已变化，无法通过，请退回重交");
       v.decision = "pass";

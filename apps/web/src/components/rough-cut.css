@@ -1,7 +1,7 @@
 /* 原片预览、词表和待删清单各自占据一个区域。固定最底部的时间线，长稿只滚动词表。 */
 main.rough-layout:not([hidden]) {
-  --muted: #99aec6;
-  --cut-color: #ff988b;
+  --muted: #5e6c84;
+  --cut-color: #b23d36;
   display: grid;
   grid-template-columns: clamp(350px, 34vw, 600px) minmax(0, 1fr) clamp(
       282px,
@@ -19,12 +19,12 @@ main.rough-layout:not([hidden]) {
   width: 100%;
   min-width: 0;
   padding: 20px;
-  background: #101724;
+  background: #ffffff;
 }
 .rough-layout center {
   padding: 20px;
   min-height: 0;
-  background: radial-gradient(ellipse at 50% 60%, #182435, #090e17);
+  background: radial-gradient(ellipse at 50% 60%, #eef1f8, #eef1f8);
 }
 .rough-view video {
   display: block;
@@ -98,17 +98,17 @@ main.rough-layout:not([hidden]) {
 }
 .rough-source button {
   color: var(--sky);
-  background: #123043;
-  border-color: #28556b;
+  background: #eaeefe;
+  border-color: #b7bdf7;
 }
 .rough-layout .rough-confirm {
-  background: #142236;
-  border: 1px solid #2c4966;
+  background: #f4f6fa;
+  border: 1px solid #cfd6e3;
   border-radius: 8px;
   padding: 10px 12px;
 }
 .rough-confirm p {
-  color: #dbe5f4;
+  color: #15223a;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -124,7 +124,7 @@ main.rough-layout:not([hidden]) {
   border-top: 1px solid var(--line);
 }
 .rough-bulk label {
-  color: #ffc28a;
+  color: #995018;
   font-weight: 550;
   line-height: 22px;
 }
@@ -149,7 +149,7 @@ main.rough-layout:not([hidden]) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #3c526c transparent;
+  scrollbar-color: #4140be transparent;
   flex: 1;
 }
 .rough-row {
@@ -158,7 +158,7 @@ main.rough-layout:not([hidden]) {
   align-items: start;
   gap: 6px;
   padding: 7px 0 8px;
-  border-top: 1px solid #1f2a3c;
+  border-top: 1px solid #e0e5ee;
 }
 .rough-row > div {
   display: flex;
@@ -169,7 +169,7 @@ main.rough-layout:not([hidden]) {
 .rough-row .rough-stamp {
   font-variant-numeric: tabular-nums;
   padding: 5px 0;
-  color: #8ba2ba;
+  color: #5e6c84;
   border: 0;
   background: none;
   font-size: 12px;
@@ -183,17 +183,17 @@ main.rough-layout:not([hidden]) {
   min-width: 22px;
   font-size: 15px;
   line-height: 22px;
-  background: #172235;
+  background: #f4f6fa;
   border-color: transparent;
   border-radius: 5px;
-  color: #dbe5f4;
+  color: #15223a;
 }
 .rough-layout .rough-word.suggest {
-  color: #ffc28a;
-  background: #382d26;
+  color: #995018;
+  background: #fff4dd;
 }
 .rough-layout .rough-word[aria-pressed="true"] {
-  background: #41262f;
+  background: #fde0df;
   color: var(--cut-color);
   text-decoration: line-through;
 }
@@ -201,10 +201,10 @@ main.rough-layout:not([hidden]) {
 .rough-layout .rough-word[aria-current="true"] {
   border-color: var(--sky);
   color: #fff;
-  background: #10516b;
+  background: #5653d9;
 }
 .rough-layout .rough-word[aria-current="true"][aria-pressed="true"] {
-  background: #6c303a;
+  background: #a73c4d;
 }
 .rough-info h2 {
   overflow-wrap: anywhere;
@@ -227,7 +227,7 @@ main.rough-layout:not([hidden]) {
 .rough-item {
   gap: 6px;
   padding: 8px 0;
-  border-top: 1px solid #202e41;
+  border-top: 1px solid #e0e5ee;
 }
 .rough-item:first-child {
   border: 0;
@@ -269,7 +269,7 @@ main.rough-layout:not([hidden]) {
 }
 .rough-submit strong {
   font-size: 15px;
-  color: #dbe5f4;
+  color: #15223a;
   font-variant-numeric: tabular-nums;
 }
 .rough-submit button {
@@ -280,7 +280,7 @@ main.rough-layout:not([hidden]) {
 }
 .rough-track {
   grid-column: 1/-1;
-  background: #101825;
+  background: #f4f6fa;
   padding: 12px 22px 18px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
@@ -313,15 +313,15 @@ main.rough-layout:not([hidden]) {
   display: inline-block;
   width: 11px;
   height: 11px;
-  border: 1px solid #ff9586;
-  background: #733e4b;
+  border: 1px solid #b23d36;
+  background: #fde0df;
   border-radius: 3px;
 }
 .rough-zoom {
   display: flex;
   border-radius: 7px;
   padding: 2px;
-  background: #090f1a;
+  background: #f4f6fa;
 }
 .rough-zoom button {
   min-width: 43px;
@@ -334,7 +334,7 @@ main.rough-layout:not([hidden]) {
 }
 .rough-zoom button[aria-pressed="true"],
 .rough-zoom button:hover {
-  background: #1b344b;
+  background: #eaeefe;
   color: var(--sky);
 }
 .rough-ruler {
@@ -360,15 +360,15 @@ main.rough-layout:not([hidden]) {
   height: 6px;
   background: repeating-linear-gradient(
     90deg,
-    #49596b 0 1px,
+    #cfd6e3 0 1px,
     transparent 1px 2.5%
   );
-  border-right: 1px solid #49596b;
+  border-right: 1px solid #cfd6e3;
 }
 .rough-wave {
   position: relative;
   height: clamp(46px, 6.3vh, 85px);
-  background: #163145;
+  background: #eaeefe;
   border-radius: 5px;
   overflow: hidden;
 }
@@ -383,7 +383,7 @@ main.rough-layout:not([hidden]) {
 .rough-wave svg {
   width: 100%;
   left: 0;
-  stroke: #67cfe0;
+  stroke: #5653d9;
   stroke-width: 1.35;
 }
 .rough-wave i {
@@ -395,7 +395,7 @@ main.rough-layout:not([hidden]) {
 }
 .rough-current {
   background: #bbf3ff45;
-  border-inline: 1px solid #b6edff;
+  border-inline: 1px solid #b7bdf7;
 }
 .rough-head {
   background: white;
