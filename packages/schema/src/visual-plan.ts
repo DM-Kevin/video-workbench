@@ -1,7 +1,16 @@
 import { z } from "zod";
 import entries from "../../../skills/motion-director/references/styles.json";
 
-// 风格库只有一份。独立技能、CLI 与工作台读取同一份描述。它描述画面的可选做法，
+import type {
+  StyleEntry,
+  StyleGuide,
+} from "../../../skills/style-extractor/scripts/library.mjs";
+export type {
+  StyleEntry,
+  StyleCatalog,
+} from "../../../skills/style-extractor/scripts/library.mjs";
+
+// 这里的基础方向随导演技能一起打包。个人卡和共享卡仅在本机由服务与命令行合并，
 // 不决定画面必须用什么工具实现，也不限制导演自己设计或混用其他风格。
 export const styleLibrary = z
   .array(
@@ -22,6 +31,8 @@ export type VisualPlan = {
   colors?: string[];
   text: string;
   detail?: string;
+  // 只冻结创作方法。来源链接和观看记录留在个人风格库，不进入项目交接。
+  guide?: StyleGuide;
 };
 export const planFields = {
   style: z.string().trim().max(80).optional(),
@@ -30,10 +41,13 @@ export const planFields = {
 export type PlanInput = { style?: string; design?: string };
 
 // 存下本轮的完整文字和配色。之后即使技能更新、库里改名，也能还原用户当时确认的方案。
-export function makeVisualPlan(input: PlanInput): VisualPlan {
+export function makeVisualPlan(
+  input: PlanInput,
+  library: StyleEntry[] = styleLibrary,
+): VisualPlan {
   const { style, design } = z.object(planFields).strict().parse(input);
   if (style) {
-    const entry = styleLibrary.find((x) => x.id === style || x.name === style);
+    const entry = library.find((x) => x.id === style || x.name === style);
     if (!entry)
       throw Error(
         "风格库中找不到该方案。用 pnpm jingxu styles 查看，或用 --design 说明自拟方向。",
@@ -43,6 +57,7 @@ export function makeVisualPlan(input: PlanInput): VisualPlan {
       name: entry.name,
       text: entry.text,
       colors: [...entry.colors],
+      ...(entry.guide ? { guide: { ...entry.guide } } : {}),
       ...(design ? { detail: design } : {}),
     };
   }

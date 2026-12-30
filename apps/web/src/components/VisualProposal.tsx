@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useState, useRef } from "react";
 import {
   styleLibrary,
   type VisualPlan,
   type ReviewVersion,
+  type StyleEntry,
+  type StyleCatalog,
 } from "@workbench/schema";
 
 function Swatches({ colors }: { colors?: string[] }) {
@@ -16,28 +18,230 @@ function Swatches({ colors }: { colors?: string[] }) {
   );
 }
 
+function Guide({ guide }: { guide: NonNullable<VisualPlan["guide"]> }) {
+  return (
+    <dl className="jr-guide">
+      {(
+        [
+          ["layout", "构图和文字"],
+          ["motion", "动作"],
+          ["rhythm", "节奏"],
+          ["sound", "声音"],
+          ["adapt", "换个题材"],
+          ["avoid", "不适用时"],
+        ] as const
+      ).map(([key, label]) =>
+        guide[key] ? (
+          <div key={key}>
+            <dt>{label}</dt>
+            <dd>{guide[key]}</dd>
+          </div>
+        ) : null,
+      )}
+    </dl>
+  );
+}
+
+function at(seconds: number) {
+  const min = Math.floor(seconds / 60);
+  return (
+    String(min).padStart(2, "0") +
+    ":" +
+    (seconds - min * 60).toFixed(1).padStart(4, "0")
+  );
+}
+
+function StyleDetails({ entry }: { entry: StyleEntry }) {
+  const { source, moments, guide } = entry;
+  if (!guide) return null;
+  return (
+    <details className="jr-proof">
+      <summary>
+        {moments?.length
+          ? "看 " + moments.length + " 处拆解与用法"
+          : "查看用法"}
+      </summary>
+      {source && (
+        <div className="jr-evidence">
+          <small>
+            {source.basis === "notes" ? "既有看片笔记" : "看片记录"} ·{" "}
+            {source.audio === "heard"
+              ? "已核听"
+              : source.audio === "silent"
+                ? "原片静音"
+                : "声音未核听"}
+          </small>
+          {source.url ? (
+            <a href={source.url} target="_blank" rel="noopener noreferrer">
+              {source.label} ↗
+            </a>
+          ) : (
+            <p>{source.label}</p>
+          )}
+          {moments?.map((m, i) => (
+            <div key={i}>
+              <time>
+                {at(m.start)} – {at(m.end)}
+              </time>
+              <b>{m.cue}</b>
+              <p>{m.picture}</p>
+              {m.sound && <p className="jr-heard">声音　{m.sound}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      <Guide guide={guide} />
+    </details>
+  );
+}
+
 export function StyleShelf({
   addToDraft,
 }: { addToDraft?: (name: string) => void } = {}) {
+  const [library, setLibrary] = useState<StyleCatalog>({
+    cards: styleLibrary,
+    pending: [],
+    warnings: [],
+  });
+  const [keyword, search] = useState("");
+  const [scope, filter] = useState("all");
+  const [error, warn] = useState("");
+  const latest = useRef(0);
+  const panel = useRef<HTMLDetailsElement>(null);
+  // 从使用说明直接打开风格库时展开并定位；审片页的内嵌库仍等用户手动展开。
+  React.useEffect(() => {
+    if (addToDraft || !panel.current) return;
+    function focusShelf() {
+      if (location.hash === "#styles" && panel.current) {
+        panel.current.open = true;
+        requestAnimationFrame(() =>
+          panel.current?.scrollIntoView({ block: "start" }),
+        );
+      }
+    }
+    focusShelf();
+    window.addEventListener("hashchange", focusShelf);
+    return () => window.removeEventListener("hashchange", focusShelf);
+  }, [addToDraft]);
+  // 每次展开或刷新再读取本机风格库，保留搜索词。读失败时旧结果仍可浏览，避免用户误以为个人卡丢失。
+  async function refresh() {
+    const serial = ++latest.current;
+    try {
+      const r = await fetch("/api/jingxu/styles", { cache: "no-store" });
+      const body = await r.json();
+      if (!r.ok || !Array.isArray(body.cards)) throw Error();
+      if (serial === latest.current) {
+        setLibrary(body);
+        warn("");
+      }
+    } catch {
+      if (serial === latest.current)
+        warn("本机风格库未更新，暂时显示已有方向。");
+    }
+  }
+  const cards = [...library.cards].sort(
+    (a, b) => Number(!a.origin) - Number(!b.origin),
+  );
+  const query = keyword.trim().toLowerCase();
+  const shown = cards.filter(
+    (c) =>
+      (scope === "all" || (c.origin ?? "base") === scope) &&
+      (!query || JSON.stringify(c).toLowerCase().includes(query)),
+  );
   return (
     <details
+      ref={panel}
+      id={addToDraft ? undefined : "styles"}
+      onToggle={(e) => {
+        if (e.target === e.currentTarget && e.currentTarget.open)
+          void refresh();
+      }}
       className={addToDraft ? "jr-shelf jr-inline-shelf" : "jr-more jr-shelf"}
     >
-      <summary>样片风格库 · {styleLibrary.length} 个方向</summary>
+      <summary>样片风格库</summary>
       <p>
         {addToDraft
           ? "点选只会写入草稿，保存前可自由修改。"
-          : "可以告诉 Agent 你喜欢哪种处理，也可以让它从这期素材出发重新设计。"}
+          : "发参考片给 Agent，说“把这条的风格收进库”。下次交粗剪时，它可以挑选、改造或原创。"}
       </p>
-      <div>
-        {styleLibrary.map((entry) => (
+      <div className="jr-style-search">
+        <input
+          aria-label="搜索风格库"
+          type="search"
+          placeholder="搜教程、对比、博主或片名"
+          value={keyword}
+          onChange={(e) => search(e.target.value)}
+        />
+        <button onClick={refresh}>刷新</button>
+      </div>
+      <nav aria-label="风格来源">
+        {(
+          [
+            ["all", "全部"],
+            ["local", "我的"],
+            ["shared", "共享"],
+            ["base", "基础"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={scope === id}
+            onClick={() => filter(id)}
+          >
+            {label}{" "}
+            {id === "all"
+              ? cards.length
+              : cards.filter((c) => (c.origin ?? "base") === id).length}
+          </button>
+        ))}
+      </nav>
+      {error && <small role="status">{error}</small>}
+      {library.warnings.map((warning, i) => (
+        <small key={i}>{warning}</small>
+      ))}
+      {!addToDraft && library.pending.length > 0 && (
+        <details className="jr-pending">
+          <summary>待看片 · {library.pending.length} 条</summary>
+          <p>
+            这些链接还没有足够的画面证据，先保留在本机。给 Agent
+            补发可看的片段就能继续。
+          </p>
+          {library.pending.map((p) => (
+            <a
+              key={p.id}
+              href={p.url}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {p.url} ↗
+            </a>
+          ))}
+        </details>
+      )}
+      {!shown.length && (
+        <p>
+          {scope === "local" && !query
+            ? "个人库还是空的。让 Agent 收一条参考片后点刷新。"
+            : "没有匹配的风格，换个词试试。"}
+        </p>
+      )}
+      <div className="jr-card-grid">
+        {shown.map((entry) => (
           <div key={entry.id} className="jr-style-item">
+            <span className="jr-category">
+              {entry.origin === "local"
+                ? "我的收藏"
+                : entry.origin === "shared"
+                  ? "共享方法"
+                  : "基础方向"}
+            </span>
             <div className="jr-line">
               <strong>{entry.name}</strong>
               <Swatches colors={entry.colors} />
             </div>
             <small>{entry.use}</small>
             <p>{entry.text}</p>
+            <StyleDetails entry={entry} />
             {addToDraft && (
               <button
                 onClick={(e) => {
@@ -91,6 +295,12 @@ export function VisualProposal({
           </div>
           <p>{plan.text}</p>
           {plan.detail && <p className="jr-design-scene">{plan.detail}</p>}
+          {plan.guide && (
+            <details className="jr-proof">
+              <summary>本版参考手法</summary>
+              <Guide guide={plan.guide} />
+            </details>
+          )}
         </>
       ) : (
         <p>旧版没有附上样片构想，可请 Agent 补写。</p>

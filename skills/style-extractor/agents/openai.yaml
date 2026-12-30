@@ -1,0 +1,4 @@
+interface:
+  display_name: "视频风格拆解"
+  short_description: "从参考片的口播、画面和声音提炼可复用手法，保存到本地风格库"
+  default_prompt: "用 $style-extractor 拆解我发的参考片，提炼适合其他选题的做法，保存到本地风格库。"

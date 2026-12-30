@@ -6,6 +6,12 @@
 
 > 我的口播在「/这里换成视频路径.mov」。用 jingxu-review 和 motion-director 先粗剪。交片时先告诉我样片准备怎么设计，再发链接给我审。通过后做 15 秒样片，样片通过后再做全片，导出由我决定。
 
+## 把喜欢的剪法收进风格库
+
+发送参考片或可访问的分享链接给 [style-extractor](skills/style-extractor/SKILL.md)，说“这条收进风格库”。Agent 看实际画面、听原声，写出带时间码的观察与跨选题用法。私人记录留在本机。导演按内容选择手法，工作台显示和检索。只见到封面或标题的链接先列为待看片。
+
+[看图文说明](docs/style-library.md)　·　[打开本机风格库](http://localhost:5173/#styles)　·　[独立风格提取技能 ZIP](downloads/style-extractor.zip)
+
 ## 首次安装
 
 已安装过的 Mac 可以直接双击仓库根目录的 `启动镜序.command`。第一次在新电脑上使用，请先准备以下工具，并用有私有仓库权限的 GitHub 账号克隆到全英文路径。用 Git 克隆可保留技能目录中的相对符号链接。
@@ -23,14 +29,14 @@ pnpm install --frozen-lockfile
 node scripts/install-review-skills.mjs
 ```
 
-安装脚本将这两个技能连接到当前用户的 [Codex 技能目录](https://developers.openai.com/codex/skills/) 和 [Antigravity 技能目录](https://antigravity.google/docs/skills/)。它保留已有的同名目录。也可以直接在仓库里打开 Agent，使用 `.agents/skills/`。重开会话后用上面的口令开始。独立的 motion-director 可脱离工作台使用。
+安装脚本将审片、导演、风格提取三个技能连接到当前用户的 [Codex 技能目录](https://developers.openai.com/codex/skills/) 和 [Antigravity 技能目录](https://antigravity.google/docs/skills/)。它保留已有的同名目录。也可以直接在仓库里打开 Agent，使用 `.agents/skills/`。重开会话后用上面的口令开始。独立的 motion-director 可脱离工作台使用。
 
 ## Agent 如何交片
 
 同机运行时，命令会自动启动工作台并返回本期链接。也可手动双击 `启动镜序.command`，或在根目录运行 `pnpm dev`。默认页面为 http://localhost:5173 ，接口仅监听 127.0.0.1:4310。本地服务能读取指定文件，请勿转发到公网。
 
 - **拿到路径**　`pnpm --silent jingxu prepare "原片.mov"` 创建项目、转写并输出可编辑的保留区间。导演核准删留后在 roughCommand 后加视觉方案交回粗剪。原片可含中文名，仓库自身路径仍需纯 ASCII。
-- **说清样片风格**　`pnpm --silent jingxu styles` 可查[风格库](skills/motion-director/references/styles.json)。交粗剪时用 `--design "本期原创设想"` 或 `--style 界面聚光`，两者可并用。用 messageForUser 先向用户说明这期的构想，再发链接。只需保守机剪且已确定方向时，可用 `pnpm --silent jingxu start "原片.mov" --style 真人留白`。
+- **说清样片风格**　`pnpm --silent jingxu styles` 可查个人卡、共享方法和[基础方向](skills/motion-director/references/styles.json)。交粗剪时用 `--design "本期原创设想"` 或 `--style 界面聚光`，两者可并用。用 messageForUser 先向用户说明这期的构想，再发链接。只需保守机剪且已确定方向时，可用 `pnpm --silent jingxu start "原片.mov" --style 真人留白`。
 - **只改方案**　status 返回 designCommand 时，按最后一版 designNote 重新提案。执行 `pnpm --silent jingxu design ID REV --design "调整后的完整方案"` 即可保留原视频和时间码。若同时有剪辑意见，则交下一版视频和方案。
 - **跟进审片**　`pnpm --silent jingxu wait ID --seconds 300` 等待工作台的决定。等待已结束，下一轮会话用 `pnpm --silent jingxu status ID` 恢复。只在 working 状态制作本轮。仅保存批注时不能抢先动工。
 - **提交视频**　按 status 给出的阶段与修订号执行 `pnpm --silent jingxu submit ID REV STAGE "审片.mp4" --source "对应工程" --summary "本次改动"`。仅 rough 阶段需追加上述视觉方案参数。样片和全片按已通过的 visualPlan 制作。可以用任意剪辑工具制作有声 MP4。版本体检使用本次实际视频，检查视频时长、可听音轨、峰值、静音和黑场。样片目标为通过的粗剪长度与 15 秒之间的较小值。
@@ -51,6 +57,7 @@ node scripts/install-review-skills.mjs
 
 ```sh
 python3 scripts/pack-director.py motion-director.zip
+python3 scripts/pack-style-extractor.py style-extractor.zip
 node --test skills/motion-director/tests/cue.test.mjs
 python3 -B -m unittest discover -s skills/motion-director/tests
 ```

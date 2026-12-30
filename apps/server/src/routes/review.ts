@@ -24,6 +24,7 @@ import {
 } from "@workbench/schema";
 import { base, type Context } from "../app";
 import { read, TimelineConflict } from "../store/project-store";
+import { readStyleLibrary } from "../store/style-library";
 import { inspectDelivery, reviewDigest } from "../qa/review-check";
 
 export const hasReview = (d: string) => existsSync(join(d, "review.json"));
@@ -94,8 +95,13 @@ export function reviewRoutes({ app, store }: Context) {
     protocol: 1,
     // 旧版服务会忽略附带的视觉方案。让新版客户端在发送原片前就能识别。
     visualPlans: true,
+    styleCards: true,
     root: realpathSync(store.root),
   }));
+  // 浏览器只读。写入交给本机技能，网页内容或第三方站点不能直接替用户添卡。
+  app.get("/api/jingxu/styles", async (_r, reply) =>
+    reply.header("Cache-Control", "no-store").send(readStyleLibrary()),
+  );
   app.get(path, async (r: any, reply) =>
     reply
       .header("Cache-Control", "no-store")
@@ -118,7 +124,10 @@ export function reviewRoutes({ app, store }: Context) {
     const v = s.versions.at(-1);
     if (!needsDesignOnly(s) || !v || v.id !== change.versionId)
       throw Error("当前没有仅修改样片方案的任务");
-    const next = makeVisualPlan({ style: change.style, design: change.design });
+    const next = makeVisualPlan(
+      { style: change.style, design: change.design },
+      readStyleLibrary().cards,
+    );
     if (JSON.stringify(v.visualPlan) === JSON.stringify(next))
       throw Error("方案未变化，请按本轮意见调整");
     (v.earlierDesigns ??= []).push({
@@ -155,7 +164,9 @@ export function reviewRoutes({ app, store }: Context) {
     if (stage !== "rough" && (style !== undefined || design !== undefined))
       throw Error("样片和全片请遵循用户确认的视觉方向");
     const visualPlan =
-      stage === "rough" ? makeVisualPlan({ style, design }) : undefined;
+      stage === "rough"
+        ? makeVisualPlan({ style, design }, readStyleLibrary().cards)
+        : undefined;
     if (
       typeof summary !== "string" ||
       summary.length > 1200 ||

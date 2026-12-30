@@ -30,3 +30,8 @@ exports/
 !skills/motion-director/assets/sounds/**/*.wav
 *.zip
 !downloads/motion-director.zip
+!downloads/style-extractor.zip
+# 个人风格记录仅留本机，只有明确导出的精选共享卡才进入版本库。
+.jingxu/
+styles/local/
+styles/pending/

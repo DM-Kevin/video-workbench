@@ -1,3 +1,7 @@
+import {
+  readStyleLibrary,
+  styleCommand,
+} from "../../../apps/server/src/store/style-library";
 import { suggestRough } from "./rough-plan";
 import type { RawTranscriptItem } from "../../../apps/server/src/media/transcript-cleaner";
 import {
@@ -22,7 +26,6 @@ import {
   needsDesignOnly,
   visualSummary,
   makeVisualPlan,
-  styleLibrary,
   sampleTarget,
   stageNames,
   phaseNames,
@@ -44,7 +47,8 @@ const root = resolve(import.meta.dirname, "../../.."),
 const api = "http://127.0.0.1:4310",
   ui = "http://localhost:5173";
 const usage = [
-  "pnpm jingxu styles  列出风格参考。每次交粗剪用 --design 描述自拟样片，或用 --style 名称，可同时给出本期细节",
+  "pnpm jingxu style list [关键词] | show 编号 | save 卡片.json | queue 分享网址 | export 编号（只在本机写出精选方法）",
+  "pnpm jingxu styles [关键词]  列出风格参考。每次交粗剪用 --design 描述自拟样片，或用 --style 名称，可同时给出本期细节",
   "pnpm jingxu design 项目编号 修订号 --design 本轮视觉方案  只在用户要求单改风格时使用",
   "pnpm jingxu start 原片 (--design 方案 或 --style 名称) [--script 稿件.txt] [--brief 需求] [--engine tinyasr|whisper|none]",
   "pnpm jingxu prepare 原片 [--script 稿件.txt] [--brief 需求] [--engine tinyasr|whisper|none]  仅建项目并生成可编辑粗剪方案，适合导演先判断删留",
@@ -70,6 +74,7 @@ async function connected(url: string) {
     !reply.ok ||
     data?.protocol !== 1 ||
     data.visualPlans !== true ||
+    data.styleCards !== true ||
     data.root !== realpathSync(projects)
   )
     throw Error(
@@ -171,7 +176,12 @@ async function describe(s: ReviewState) {
         : undefined,
     styleOptions:
       s.stage === "rough" && s.phase === "working"
-        ? styleLibrary.map((x) => ({ name: x.name, id: x.id, use: x.use }))
+        ? readStyleLibrary().cards.map((x) => ({
+            name: x.name,
+            id: x.id,
+            use: x.use,
+            tags: x.tags,
+          }))
         : undefined,
     brief: s.brief,
     dir: d,
@@ -362,7 +372,17 @@ async function main() {
     console.log(usage);
     return;
   }
-  if (cmd === "styles") return styleLibrary;
+  // 采集、查询和导出可独立工作，不必启动审片服务或创建项目。保留原 styles 返回数组的约定。
+  if (cmd === "style") return styleCommand(arg, rev);
+  if (cmd === "styles") {
+    const { cards, warnings } = readStyleLibrary();
+    if (warnings.length) console.error(warnings.join("\n"));
+    return arg
+      ? cards.filter((c) =>
+          JSON.stringify(c).toLowerCase().includes(arg.toLowerCase()),
+        )
+      : cards;
+  }
   if (
     ![
       "design",
@@ -386,7 +406,7 @@ async function main() {
     ["start", "rough", "design"].includes(cmd) ||
     (cmd === "submit" && stage === "rough")
   )
-    makeVisualPlan(input);
+    makeVisualPlan(input, readStyleLibrary().cards);
   else if (input.design !== undefined || input.style !== undefined)
     throw Error("仅在提交粗剪或单改方案时传 --design 或 --style");
   await ensureServer();
