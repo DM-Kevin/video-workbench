@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
   mkdtempSync,
@@ -56,6 +57,51 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
+});
+
+describe("模板投稿前检查", () => {
+  function check(path: string) {
+    return spawnSync(
+      process.execPath,
+      [resolve("../../scripts/style-check.mjs"), path],
+      { encoding: "utf8" },
+    );
+  }
+
+  it("示例可以离线校验，个人原卡同名不影响公开副本", () => {
+    const example = resolve("../../examples/styles/follow-a-file.json");
+    expect(check(example).status).toBe(0);
+    saveCard(card);
+    const exported = exportGuide(card.id, join(root, "out"));
+    expect(check(exported.path).status).toBe(0);
+  });
+
+  it("阻止误交原卡、同名或含联络信息的卡，报错不回显正文", () => {
+    const path = join(root, card.id + ".json");
+    writeFileSync(path, JSON.stringify(card));
+    expect(check(path).status).not.toBe(0);
+    const clean = JSON.parse(
+      readFileSync(resolve("../../examples/styles/follow-a-file.json"), "utf8"),
+    );
+    for (const override of [
+      { id: "wrong-filename" },
+      { name: "让例子退回全貌" },
+      { tags: ["contact@example.invalid"] },
+      { text: "查看 https://example.invalid/example" },
+      { guide: { ...clean.guide, adapt: "从 /home/demo/project 拷贝" } },
+      { use: "密码=test-only" },
+    ]) {
+      writeFileSync(
+        path,
+        JSON.stringify({ ...clean, id: card.id, ...override }),
+      );
+      const rejected = check(path);
+      expect(rejected.status).toBe(1);
+      expect(rejected.stderr).not.toMatch(
+        /example\.invalid|\/home\/demo|test-only/,
+      );
+    }
+  });
 });
 
 describe("共享示例的来源", () => {

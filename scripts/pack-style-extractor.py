@@ -18,8 +18,9 @@ def pack(target):
         scratch = Path(test)
         path = scratch / "skill.zip"
         with ZipFile(path, "w") as archive:
-            for name in files:
-                src = root / name
+            # 使用项目根目录里的原始许可文件，避免独立技能包和仓库的授权内容不一致。
+            for name in [*files, "LICENSE", "NOTICE"]:
+                src = (root.parents[1] if name in ("LICENSE", "NOTICE") else root) / name
                 if not src.is_file() or src.resolve() != src:
                     raise ValueError("缺少独立文件 " + name)
                 info = ZipInfo("style-extractor/" + name)

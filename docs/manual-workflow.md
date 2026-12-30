@@ -70,4 +70,4 @@ pnpm dev
 | 只让另一个 Agent 学会剪辑 | [独立导演技能 ZIP](../downloads/motion-director.zip)，不含本期素材 |
 | 让另一台电脑接着剪这期 | 界面生成的单期交接 ZIP，精修时另带源工程 |
 | 给人看最终作品 | 「保存此版」下载的 MP4 |
-| 在新电脑搭建整套工作台 | [GitHub 私有仓库](https://github.com/DM-Kevin/video-workbench)，需有访问权限 |
+| 在新电脑搭建整套工作台 | [下载与安装](../README.md#下载)，可匿名获取项目源码 |

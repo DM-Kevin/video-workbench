@@ -1,0 +1,27 @@
+镜序 · 视频工作台 / Video Workbench
+Copyright (c) 2026 DM-Kevin and contributors
+https://github.com/DM-Kevin/video-workbench
+
+一、项目原创代码
+
+软件源码、组件、可执行脚本和测试采用 MIT 许可。再分发时请保留随附的 LICENSE 中的版权和许可声明。Remotion 组件的实现代码也按此规则处理。
+
+二、项目原创文字与风格卡
+
+原创文档、技能说明、示例文案、风格卡和模板数据采用知识共享署名 4.0 国际许可（CC BY 4.0）。
+https://creativecommons.org/licenses/by/4.0/
+请保留作者与来源信息，提供许可链接，并注明所做改动。可使用以下署名，按实际情况补充具体贡献者和改动。
+
+镜序 · DM-Kevin 及贡献者，https://github.com/DM-Kevin/video-workbench ，CC BY 4.0，改动说明请据实填写。
+
+三、例外和第三方材料
+
+项目自制的合成音频见 assets/audio/manifest.json 和导演技能 assets/sounds/manifest.json，依各自标注采用 CC0 1.0。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+仓库 docs/creative-review.jpg 是方言示例改编图，沿用 CC BY-SA 4.0。原作来自 Wikitongues 与 Ying Li，方言字幕由 Wikimedia Commons 贡献者提供。改编加入竖屏动画、文字与工作台批注，详见 docs/manual-workflow.md。
+https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm
+https://creativecommons.org/licenses/by-sa/4.0/
+
+引用作品、外部源码、字体、商标、第三方依赖及用户自己的素材，权利归各自权利人。风格卡的许可仅覆盖本项目有权授权的内容。使用外部材料时请分别核对许可。使用 Remotion 前请按实际使用主体与场景核对其条款。
+https://www.remotion.dev/docs/license

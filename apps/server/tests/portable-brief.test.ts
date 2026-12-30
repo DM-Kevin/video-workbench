@@ -103,6 +103,11 @@ it("本地 ZIP 只带本次简报与勾选内容、审核成片、独立技能�
   expect(start).toContain(".agents/skills/motion-director/SKILL.md");
   // 安装包与跨设备创作包都从同一个公开清单取卡。手工导入的私人记录不应跟随任务离开本机。
   const shared = ".agents/skills/motion-director/references/shared/";
+  for (const name of ["LICENSE", "NOTICE"]) {
+    expect(files[".agents/skills/motion-director/" + name]).toBe(
+      digest(resolve("../..", name)),
+    );
+  }
   for (const name of [
     "README.md",
     "gap-to-cost.json",
@@ -133,6 +138,7 @@ it("本地 ZIP 只带本次简报与勾选内容、审核成片、独立技能�
     "SKILL.md",
     "scripts/render.mjs",
     "references/direction.md",
+    "references/gemini.md",
     "assets/sounds/manifest.json",
     "assets/sounds/tick.wav",
   ])
