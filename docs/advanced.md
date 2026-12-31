@@ -38,7 +38,7 @@
 
 ## 把导演技能单独带走
 
-[独立技能 ZIP](../downloads/motion-director.zip) 包含十张公开共享示例。也可只复制 `skills/motion-director/` 目录使用基础方向，需要公开示例时可选读项目里的 `styles/shared/README.md`。可复制到目标项目的 `.agents/skills/`，也能直接让 Agent 阅读里面的 `SKILL.md`。工具按需加载。与镜序的交接约定单独保留在 [时间线适配器](../skills/workbench-director/SKILL.md)。仓库开发时从根目录执行下面的命令，生成新 ZIP 并检查引用、解压和依赖边界。
+[独立技能 ZIP](../downloads/motion-director.zip) 包含十张离线精选和[公共收藏查询脚本](style-library.md#让独立导演按需查最新公共收藏)。新增普通公共卡无须重新打包。也可只复制 `skills/motion-director/` 目录使用基础方向，需要公开示例时可选读项目里的 `styles/shared/README.md`。可复制到目标项目的 `.agents/skills/`，也能直接让 Agent 阅读里面的 `SKILL.md`。工具按需加载。与镜序的交接约定单独保留在 [时间线适配器](../skills/workbench-director/SKILL.md)。仓库开发时从根目录执行下面的命令，生成新 ZIP 并检查引用、解压和依赖边界。
 
 ```sh
 python3 scripts/pack-director.py motion-director.zip

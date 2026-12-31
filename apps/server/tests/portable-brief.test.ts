@@ -137,6 +137,7 @@ it("本地 ZIP 只带本次简报与勾选内容、审核成片、独立技能�
   for (const entry of [
     "SKILL.md",
     "scripts/render.mjs",
+    "scripts/public_styles.py",
     "references/direction.md",
     "references/gemini.md",
     "assets/sounds/manifest.json",

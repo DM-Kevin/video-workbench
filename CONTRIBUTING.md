@@ -75,6 +75,6 @@ git push -u origin "style/$id"
 ## 合并后如何维护
 
 - 普通卡只需一个 JSON，无固定镜头、字体、颜色或渲染工具要求。工作台直接读取 `styles/shared/`。可播放的交互示意由维护者另行设计。
-- [精选索引](styles/shared/README.md)用于独立导演技能包。普通投稿不需要改它。新增精选卡时同步调整 `scripts/pack-director.py` 的 `public_cases`、索引、打包测试和下载包，确认解释文字与公开出处一致。
+- [精选索引](styles/shared/README.md)用于独立导演技能包。普通投稿不需要改它或重新打包，带有 `scripts/public_styles.py` 的独立导演可[按需查询已合并的卡](docs/style-library.md#让独立导演按需查最新公共收藏)。新增精选卡时同步调整 `scripts/pack-director.py` 的 `public_cases`、索引、打包测试和下载包，确认解释文字与公开出处一致。
 - 提交技能更新时在干净副本运行[打包和验证命令](docs/advanced.md#把导演技能单独带走)，核对新 ZIP 的内容后再替换对应下载文件。公开下载包只含技能与获准分发的示例。
 - 发布前确认自己有权按项目许可分享投稿。原创风格卡、示例文字和文档按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 分享，原创代码按 [MIT](LICENSE) 分享。第三方材料保留原授权，详见 [NOTICE](NOTICE)。

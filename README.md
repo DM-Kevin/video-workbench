@@ -14,7 +14,7 @@
 | 已有剪辑工程，只想让 Agent 学会设计镜头 | [导演技能 ZIP](https://raw.githubusercontent.com/DM-Kevin/video-workbench/main/downloads/motion-director.zip) | 解压后把整个 `motion-director` 文件夹交给 Agent，让它先读 `SKILL.md` |
 | 想从喜欢的视频收集手法 | [风格提取技能 ZIP](https://raw.githubusercontent.com/DM-Kevin/video-workbench/main/downloads/style-extractor.zip) | 解压后让 Agent 读 `style-extractor/SKILL.md`。存取卡片用 Node.js 22，辅助取样还需 FFmpeg 和 ffprobe |
 
-下载不需要 GitHub 账号。独立技能包可直接给其他 Agent 阅读。在工作台中分阶段审片请安装完整项目。独立包里没有你的任何项目素材。
+下载不需要 GitHub 账号。独立技能包可直接给其他 Agent 阅读。在工作台中分阶段审片请安装完整项目。独立包里没有你的任何项目素材。导演包内置离线精选，想看新案例时可让 Agent [按需查最新公共收藏](docs/style-library.md#让独立导演按需查最新公共收藏)。旧包更新一次即可，日常新增共享卡无需重新安装。
 
 ## 首次安装
 

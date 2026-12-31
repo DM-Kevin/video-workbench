@@ -56,7 +56,22 @@
 
 </details>
 
-独立使用时，把 [导演技能包](../downloads/motion-director.zip) 完整解压交给 Agent，读 `SKILL.md` 和 `references/shared/README.md` 即可查卡。六个基础方向仍在 `references/styles.json`。不依赖原仓库或联网。独立包只随出包更新，工作台直接读仓库中的最新共享卡。
+独立使用时，把 [导演技能包](../downloads/motion-director.zip) 完整解压交给 Agent，读 `SKILL.md` 和 `references/shared/README.md` 即可查卡。六个基础方向仍在 `references/styles.json`。这些内容无需联网。工作台读取本机仓库，更新项目后点「刷新」即可查看新卡。
+
+### 让独立导演按需查最新公共收藏
+
+直接告诉 Agent “帮我从最新公共收藏里找讲视觉质感的手法，结合本期内容给一个方案”。带有 `scripts/public_styles.py` 的导演包即可使用。旧包只需升级一次。新增普通共享卡合并到 GitHub 的 `main` 后，不用再打包。独立包和新生成的跨设备创作包都支持这个入口。
+
+也可以在解压后的 `motion-director` 目录用 Python 3 标准库查询，无需 GitHub 账号、工作台或其他技能。
+
+```sh
+python3 scripts/public_styles.py "视觉意象"
+python3 scripts/public_styles.py --offline --full theme-to-motif
+```
+
+第一条按需检查公开目录，只获取新增或有变化的卡片。省略关键词可列出全部，添加 `--full` 直接查看详情。第二条全程离线，读取上次成功同步的版本。首次离线使用包内精选。网络、限流或校验失败时，查看输出的 `source` 和 `warning`，离线结果可能不是最新。
+
+仅访问固定 GitHub 公共目录和对应版本的 JSON 对象。关键词在本机匹配，无需上传素材、个人卡或审片意见。公开缓存单独保存在 `~/.cache/motion-director/public-1513769856-v1.json`，不改技能文件、工作台本机库或个人收藏。
 
 ## 放在哪儿
 
